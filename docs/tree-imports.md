@@ -106,14 +106,29 @@ Verification ran with Node.js 22.21.0 / npm 10.9.4 (prebuilt binary staged under
   1,786 nodes carry `connections`; 10 playable classes / 22 ascendancies incl. new
   Duelist and Shadow; all 40 asset files present.
 
+**Browser verification: passed** (Vite dev server, in-app preview browser; no
+console errors and no failed HTTP requests in any step):
+- 1.0.0 loads as the default; the full tree renders on first load (100 requests,
+  zero failures).
+- The version selector lists 1.0.0 and all 0.5.x; switching to 0.5.5 and back to
+  1.0.0 reloads each export cleanly.
+- The new classes Duelist and Shadow select and load their `background-<class>`
+  atlases; ascendancy dropdowns populate.
+- Search → Alt+Enter inspector → "Allocate path" opened the attribute picker for
+  a path containing 14 attribute nodes (17 points); committing with Strength set
+  the counter to 17/123 and the attribute default; undo returned 0 and redo
+  restored 17.
+- Sharing produced `#v=1.0.0&c=Shadow&n=…&at_strength=…&ad=strength`; reloading
+  that URL restored the same build (17 passives, Shadow, 1.0.0).
+- A saved 0.5.5 build restores its own version, class and allocations.
+- Not covered: mobile pan/zoom and hover tooltips on canvas nodes (canvas
+  interaction is unchanged by this import).
+
 **Remaining limitations**:
-- Browser verification (asset loading, class/background switching, path preview,
-  allocation, cascade, budgets, undo/redo, share round-trips, mobile pan/zoom) was
-  not performed in this environment.
 - The 460 nodes whose `connections` targets differ from their `out` arrays were
   resolved by treating `out` as the authoritative edge source and using
-  `connections` only to enrich orbit/position data. Rendering of the ~4,385 edges
-  without orbit data was not visually verified.
+  `connections` only to enrich orbit/position data. The ~4,385 edges without
+  orbit data render with default geometry (visually verified in the browser).
 - The six skipped 1.0.0 scenarios have no direct 1.0.0 regression coverage; the
   underlying mechanics (multiple-choice pruning, radius cascade, weapon-set
   isolation) remain covered by the older-version runs and by the synthetic-tree

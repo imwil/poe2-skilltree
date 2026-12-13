@@ -1,7 +1,10 @@
 # Passive effects on tree planning
 
 The bundled GGG exports remain unchanged. Allocation rules and derived tooltip
-values use these adapters for 0.5.0 through 0.5.5.
+values use these adapters for 0.5.0 through 1.0.0. The special-case nodes they
+key on (Hulking Form, Smith's Masterwork) carry identical stats in the 1.0.0
+export, and the radius and free-skill rules are version-independent; tree-structure
+differences between versions are recorded in [tree-imports.md](tree-imports.md).
 
 ## Free ascendancy skills and unlocks
 

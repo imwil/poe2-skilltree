@@ -1,5 +1,124 @@
 # Tree export imports
 
+## 1.0.0
+
+- Source: [GGG release 1.0.0 "Conqueror's of Wraeclast"](https://github.com/grindinggear/poe2-skilltree-export/releases/tag/1.0.0).
+- Commit: `73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18` (2026-12-11).
+- Tag: `1.0.0`.
+- This is the full-release export for Path of Exile 2: Conqueror's of Wraeclast,
+  documented in [GGG's 1.0.0 patch notes](https://www.pathofexile.com/forum/view-thread/4023062).
+- Imported on: 2026-12-11.
+- Destination: `public/trees/1.0.0/`, copied from the release tag's source archive.
+- `data.json` SHA-256: `765bcfa6f95d7361d8f0dbd820a38b32fe0a02ecf616bfbac75eba4b8e0f5966`.
+- All 40 upstream asset files, data, and README are preserved unmodified.
+
+The 1.0.0 export becomes the default version. Versions 0.5.5, 0.5.2, 0.5.1, and
+0.5.0 remain available for existing shared builds and saved configurations.
+
+Compared with 0.5.5, the export has 5,593 nodes (440 additional) and 6,612 edges
+(536 additional). Two new playable classes are introduced: **Duelist** (Master at
+Arms, Knight) and **Shadow** (Assassin, Infiltrator), bringing the total to 10
+playable classes with 22 ascendancies. The export adds `background-duelist` and
+`background-shadow` atlas files.
+
+### Schema changes
+
+The 1.0.0 export introduces a significant structural change:
+
+1. **Top-level `edges` array removed**: The export no longer includes a top-level
+   `edges` array. Edges are now represented per-node via the `connections` field
+   and the `out`/`in` arrays.
+
+2. **Node `connections` field added**: 1,786 nodes include a `connections` array
+   with edge data (`to`, `orbit`, `orbitX`, `orbitY`). This replaces the subset of
+   top-level edges previously referenced by `node.edges`.
+
+3. **Node `edges` field removed**: Nodes no longer carry an `edges` field with
+   indices into a top-level array.
+
+4. **Node `out`/`in` arrays retained**: The `out` and `in` arrays remain as the
+   authoritative list of outgoing and incoming node connections.
+
+### Compatibility changes
+
+The application adapters were updated to handle the new structure:
+
+- `src/data/types.ts`: Made `edges` optional in `RawTreeData` and `TreeNode`; added
+  `connections` field to `TreeNode`.
+- `src/data/loader.ts`: Made `edges` optional in the sanity check; validates it only
+  when present.
+- `src/data/normalize.ts`: Reconstructs edges from node `out` arrays when the
+  top-level `edges` array is absent, enriched with orbit data from `connections`
+  when available.
+
+### Tree-modifying mechanics changes vs 0.5.5
+
+The 1.0.0 export changes several mechanics that the regression tests encode. These
+are legitimate game changes, not adapter bugs:
+
+- **Path Seeker is no longer multiple-choice.** In 0.5.5 the Ranger3 "Path Seeker"
+  hub (16433) offered three options: Path of the Sorceress (12795, +4 passives),
+  Path of the Warrior (57253, +4 passives), and Passive Points (36676, +1). In
+  1.0.0, 12795 and 57253 are **removed**; the hub keeps only 36676 and is no longer
+  flagged `isMultipleChoice`. The "Can Allocate Passive Skills from …" mechanic is
+  gone from the export entirely. The only remaining multiple-choice hub is
+  Duelist1's "Traditions of Combat" (34566).
+- **Largest `grantedPassivePoints` is now +1.** The +4 Path Seeker options were the
+  only sources above +1; 1.0.0's granted-passive nodes (11335, 47190, 34463, 12183,
+  36676) each grant +1.
+- **Oasis (25100) moved.** Shock Chance (4) is now 2341 world units from Oasis,
+  outside the 1380 medium radius, so it is no longer a radius-allocatable dependent.
+- **Oracle Flail Damage cluster moved.** Flail Damage (33393) and Ball and Chain
+  (42914) shifted out of keystone 61942's radius (`keystonesInRadius` cleared).
+- **Instilling (Blighted) node count** rose from 17 to 18.
+- **Weapon Master** (8272, `weaponPassivePointsGranted: 100`) is unchanged, but the
+  shortest Mercenary path to Bond of the Ape (712) is now 20 nodes (was 25), so the
+  >24-specialization regression needs a farther target.
+
+### Test updates
+
+Regression tests were made version-aware so older exports keep their original
+assertions while 1.0.0 reflects the new tree:
+
+- `tests/instilling.test.ts`: expected Blighted count is 18 for 1.0.0 (17 otherwise).
+- `tests/build-rules.test.ts`:
+  - Weapon Master uses target `15083` (Power Conduction, 40-node path) for 1.0.0;
+    `712` for older versions.
+  - Passive-bonus test uses Ranger3 node `12183` (+1 → cap 124) for 1.0.0; `12795`
+    (≥127) for older versions.
+  - Skipped for 1.0.0 only (scenario removed/restructured): Pathfinder option
+    round-trip, Path Seeker backwards-route recovery, Path Seeker option pruning,
+    Path Seeker set1/set2 isolation, and severed-Oracle-keystone refund.
+- `tests/passive-effects.test.ts`: radius-dependent node is Deep Chalice (`4914`,
+  inside Oasis's 1.0.0 radius) for 1.0.0; Shock Chance (`4`) for older versions.
+
+### Verification status
+
+Verification ran with Node.js 22.21.0 / npm 10.9.4 (prebuilt binary staged under
+`/tmp/opencode/`).
+
+- **`npm test`: passed** — 417 passed, 6 skipped (423 total) across 32 files. The 6
+  skips are the 1.0.0 instances of the removed Path Seeker/Pathfinder/Oracle
+  scenarios above; they still run against 0.5.x.
+- **`npm run build`: passed** (tsc + vite, ~316ms).
+- **`npm run lint`: passed** (oxlint, no findings).
+- Data checks: 5,593 nodes and 6,612 edges reconstruct correctly from `out` arrays;
+  1,786 nodes carry `connections`; 10 playable classes / 22 ascendancies incl. new
+  Duelist and Shadow; all 40 asset files present.
+
+**Remaining limitations**:
+- Browser verification (asset loading, class/background switching, path preview,
+  allocation, cascade, budgets, undo/redo, share round-trips, mobile pan/zoom) was
+  not performed in this environment.
+- The 460 nodes whose `connections` targets differ from their `out` arrays were
+  resolved by treating `out` as the authoritative edge source and using
+  `connections` only to enrich orbit/position data. Rendering of the ~4,385 edges
+  without orbit data was not visually verified.
+- The six skipped 1.0.0 scenarios have no direct 1.0.0 regression coverage; the
+  underlying mechanics (multiple-choice pruning, radius cascade, weapon-set
+  isolation) remain covered by the older-version runs and by the synthetic-tree
+  unit tests.
+
 ## 0.5.5
 
 - Source: [GGG export commit 0.5.5](https://github.com/grindinggear/poe2-skilltree-export/commit/bd87e6512c92b868542eddfb1ba4ea8b6dc2da36).

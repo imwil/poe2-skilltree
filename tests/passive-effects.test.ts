@@ -69,7 +69,10 @@ describe.each(VERSIONS)('passive effects in export %s', (version) => {
   });
 
   it('previews, commits, restores and cascades real nodes beyond the former radius in every mode', () => {
-    // Shock Chance is 1328 units from Oasis: inside PoE 2's 1380 radius.
+    // Older exports: Shock Chance sits 1328 units from Oasis (inside the 1380
+    // medium radius). 1.0.0 moved Oasis away from Shock Chance, so use Deep
+    // Chalice, which is still inside Oasis's radius, as the dependent node.
+    const radiusNode = version === '1.0.0' ? '4914' : '4';
     const start = startNodeKeyForClass('Druid', data);
     const roots = frontierKeysFor(data, 'Druid', 'Druid1');
     let base = EMPTY_ALLOCATION;
@@ -82,19 +85,20 @@ describe.each(VERSIONS)('passive effects in export %s', (version) => {
       useStore.setState({ status: { kind: 'ready', version, data, atlases: {} as never },
         className: 'Druid', ascendancyId: 'Druid1', defaultAttribute: 'strength', allocation: base, past: [], future: [] });
       const ctx = buildPathingContext(data, start, 'Druid1', roots, base);
-      expect(computePreviewPathForNode('4', data, ctx, mode)).toEqual(['4']);
-      const next = applyPathAllocation(data, base, ['4'], [], mode);
+      const expectedPath = [radiusNode];
+      expect(computePreviewPathForNode(radiusNode, data, ctx, mode)).toEqual(expectedPath);
+      const next = applyPathAllocation(data, base, expectedPath, [], mode);
       const state = useStore.getState();
       expect(state.tryAllocate(next, data)).toBe(true);
-      expect(useStore.getState().allocation[mode].has('4')).toBe(true);
+      expect(useStore.getState().allocation[mode].has(radiusNode)).toBe(true);
       expect(reconcileSnapshot({ version, className: 'Druid', ascendancyId: 'Druid1',
-        shared: [...next.shared], set1: [...next.set1], set2: [...next.set2] }, data)![mode]).toContain('4');
+        shared: [...next.shared], set1: [...next.set1], set2: [...next.set2] }, data)![mode]).toContain(radiusNode);
       state.commitAllocation(removeKey(useStore.getState().allocation, '25100'), data);
-      expect(useStore.getState().allocation[mode].has('4')).toBe(false);
+      expect(useStore.getState().allocation[mode].has(radiusNode)).toBe(false);
       state.undo();
-      expect(useStore.getState().allocation[mode].has('4')).toBe(true);
+      expect(useStore.getState().allocation[mode].has(radiusNode)).toBe(true);
       state.redo();
-      expect(useStore.getState().allocation[mode].has('4')).toBe(false);
+      expect(useStore.getState().allocation[mode].has(radiusNode)).toBe(false);
     }
   });
 });

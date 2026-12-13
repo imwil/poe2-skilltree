@@ -17,7 +17,7 @@ function sanityCheck(data: unknown, version: string): asserts data is RawTreeDat
   if (!data || typeof data !== 'object') {
     throw new Error(`data.json (${version}) is not an object`);
   }
-  const required = ['classes', 'groups', 'nodes', 'edges', 'min_x', 'min_y', 'max_x', 'max_y'] as const;
+  const required = ['classes', 'groups', 'nodes', 'min_x', 'min_y', 'max_x', 'max_y'] as const;
   for (const key of required) {
     if (!(key in data)) throw new Error(`data.json (${version}) missing required field: ${key}`);
   }
@@ -25,7 +25,8 @@ function sanityCheck(data: unknown, version: string): asserts data is RawTreeDat
   if (!Array.isArray(d.classes) || d.classes.length === 0) {
     throw new Error(`data.json (${version}) has no classes`);
   }
-  if (!Array.isArray(d.edges)) {
+  // edges is optional in 1.0.0+; when present it must be an array.
+  if (d.edges !== undefined && !Array.isArray(d.edges)) {
     throw new Error(`data.json (${version}) edges is not an array`);
   }
   if (typeof d.nodes !== 'object' || d.nodes === null) {

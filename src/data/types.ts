@@ -96,7 +96,10 @@ export interface TreeNode {
   y?: number;
   in: string[];
   out: string[];
-  edges: number[];
+  /** Optional in 1.0.0+ exports; the node's outgoing edge indices. */
+  edges?: number[];
+  /** 1.0.0+ format: per-node connection data replacing the top-level edges array. */
+  connections?: Array<{ to: string | number; orbit?: number; orbitX?: number; orbitY?: number }>;
   reminderText?: string[];
   flavourText?: string[];
   masteryEffects?: MasteryEffect[];
@@ -143,7 +146,8 @@ export interface RawTreeData {
   classes: ClassEntry[];
   groups: Record<string, Group>;
   nodes: Record<string, TreeNode>;
-  edges: RawEdge[];
+  /** Optional in 1.0.0+ exports; reconstructed from node `out` arrays when absent. */
+  edges?: RawEdge[];
   skillOverrides?: Record<string, SkillOverride>;
   jewelSlots: number[];
   min_x: number;

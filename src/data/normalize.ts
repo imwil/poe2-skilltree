@@ -10,14 +10,46 @@ export function isPassivePlaceholder(node: TreeNode): boolean {
 // data.json arrives with mixed-type edge endpoints ("root" string, otherwise
 // numeric). The renderer + pathing code only deals in node *keys*, which are
 // always strings. Stringify everything once at load.
+// 1.0.0+ exports omit the top-level `edges` array; reconstruct from node `out` arrays,
+// enriched with orbit data from `connections` when available.
 export function normalizeTreeData(raw: RawTreeData): TreeData {
-  const edges: Edge[] = raw.edges.map((e) => ({
-    from: String(e.from),
-    to: String(e.to),
-    orbit: e.orbit,
-    orbitX: e.orbitX,
-    orbitY: e.orbitY,
-  }));
+  let edges: Edge[];
+  if (raw.edges) {
+    edges = raw.edges.map((e) => ({
+      from: String(e.from),
+      to: String(e.to),
+      orbit: e.orbit,
+      orbitX: e.orbitX,
+      orbitY: e.orbitY,
+    }));
+  } else {
+    // Reconstruct edges from node `out` arrays (1.0.0+ format).
+    // Use `connections` to enrich with orbit/position data when available.
+    edges = [];
+    for (const [key, node] of Object.entries(raw.nodes)) {
+      if (!node.out) continue;
+
+      // Build a map of connection data for quick lookup
+      const connMap = new Map<string, { orbit?: number; orbitX?: number; orbitY?: number }>();
+      if (node.connections) {
+        for (const conn of node.connections) {
+          connMap.set(String(conn.to), conn);
+        }
+      }
+
+      for (const outKey of node.out) {
+        const target = String(outKey);
+        const conn = connMap.get(target);
+        edges.push({
+          from: key,
+          to: target,
+          orbit: conn?.orbit,
+          orbitX: conn?.orbitX,
+          orbitY: conn?.orbitY,
+        });
+      }
+    }
+  }
 
   // Drop the "Voices" Sinister Jewel Sockets (ids `voices_jewel_slot1..5`).
   // They're placed on the tree but graph-disconnected (no in/out/edges): in

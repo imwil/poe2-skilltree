@@ -133,18 +133,43 @@ it('shows the touch cue only for a valid pending preview', () => {
   expect(renderToStaticMarkup(<NodeTooltip />)).not.toContain('Tap again');
 });
 
-it('shows the Set 3 allocation state for a Weapon Mastery despite its ascendancy gate', () => {
+it('shows Set 3 allocation state for masteries and ordinary passives, with three-set wording', () => {
   const tree = makeTree({
     '10': { out: ['11', '20'] },
     '20': { id: 'AscendancyDuelist1ThreeWeaponSetsNode_', ascendancyId: 'Witch1', in: ['10'], out: ['21'] },
     '21': { name: 'Weapon Mastery: Test', isFree: true, ascendancyId: 'Witch1', in: ['20'] },
+    '2': { name: 'Shared Passive' },
+    '22': { name: 'Set 3 Passive', in: ['2'] },
   });
   useStore.setState({ status: { kind: 'ready', version: 'test', data: tree, atlases: {} as never },
-    weaponSetsEnabled: true, allocation: buildAllocation(['20'], [], [], ['21']) });
+    weaponSetsEnabled: true, allocation: buildAllocation(['20', '2'], [], [], ['21', '22']) });
   useStore.getState().setHoverState({ nodeKey: '21', clientX: 10, clientY: 10, inputType: 'mouse' }, []);
   const html = renderToStaticMarkup(<NodeTooltip />);
   expect(html).toContain('Weapon Set 3 only');
   expect(html).toContain('Weapon Set 3 (Manifold Master)');
+  expect(html).toContain('Weapon Set 1 and Weapon Set 2');
+  useStore.getState().setHoverState({ nodeKey: '22', clientX: 10, clientY: 10, inputType: 'mouse' }, []);
+  const ordinary = renderToStaticMarkup(<NodeTooltip />);
+  expect(ordinary).toContain('Weapon Set 3 only');
+  useStore.getState().setHoverState({ nodeKey: '2', clientX: 10, clientY: 10, inputType: 'mouse' }, []);
+  const shared = renderToStaticMarkup(<NodeTooltip />);
+  expect(shared).toContain('Weapon Set 1 and Weapon Set 2 and Weapon Set 3');
+});
+
+it('counts Set 3 removals per tree when Manifold Master leaves the build', () => {
+  const tree = makeTree({
+    '10': { out: ['11', '20'] },
+    '20': { id: 'AscendancyDuelist1ThreeWeaponSetsNode_', ascendancyId: 'Witch1', in: ['10'], out: ['21'] },
+    '21': { name: 'Weapon Mastery: Test', isFree: true, ascendancyId: 'Witch1', in: ['20'] },
+    '2': { name: 'Shared Passive' },
+    '22': { name: 'Set 3 Passive', in: ['2'] },
+  });
+  useStore.setState({ status: { kind: 'ready', version: 'test', data: tree, atlases: {} as never },
+    weaponSetsEnabled: true, allocation: buildAllocation(['20', '2'], [], [], ['21', '22']) });
+  useStore.getState().requestRemoval('20', tree);
+  const html = renderToStaticMarkup(<RemovalConfirmation />);
+  expect(html).toContain('Main: 1');
+  expect(html).toContain('Set 3: 2');
 });
 
 it('omits zero-value and single-tree cascade breakdowns', () => {

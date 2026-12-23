@@ -9,8 +9,8 @@ import { attributeNode, attributeRecommendation, reconcileAttributeChoices } fro
 /** GGG Build Planner v1 (experimental), passive-tree subset.
  * https://www.pathofexile.com/developer/docs/game#buildplanner
  * Shared passives use the documented string shorthand; exclusive passives
- * carry weapon_set 1, 2 or 3 (Weapon Set 3 exists with Manifold Master and
- * holds Weapon Masteries). Numeric export keys are NOT PassiveSkills IDs. */
+ * carry weapon_set 1, 2 or 3 (Weapon Set 3 exists with Manifold Master).
+ * Numeric export keys are NOT PassiveSkills IDs. */
 export interface GggBuild {
   name: string;
   description: string;

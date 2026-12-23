@@ -26,13 +26,14 @@ export function exclusiveAllocationError(allocation: Allocation, data: TreeData)
   return null;
 }
 
-/** Weapon Mastery rules shared by edits and imports (see
- * docs/weapon-set-support.md): Masteries never sit in Main, each weapon set
- * holds at most one (Set 3 holds Masteries only), and any Mastery requires
- * Manifold Master. Edits resolve a second Mastery by replacing the first in
- * the same bucket; imports reject the conflict instead. */
+/** Weapon Mastery and Weapon Set 3 rules shared by edits and imports (see
+ * docs/weapon-set-support.md): Weapon Set 3 is a full weapon set that exists
+ * only while Manifold Master is allocated, and each set holds at most one free
+ * Weapon Mastery — Masteries never sit in Main. Edits resolve a second Mastery
+ * by replacing the first in the same bucket; imports reject the conflict
+ * instead. */
 export function weaponMasteryAllocationError(allocation: Allocation, data: TreeData): string | null {
-  if (data.weaponMasteryKeys.size === 0) return null;
+  if (data.weaponMasteryKeys.size === 0 && allocation.set3.size === 0) return null;
   for (const key of allocation.shared) {
     if (data.weaponMasteryKeys.has(key))
       return 'Weapon Masteries are allocated per weapon set. Switch Editing to a weapon set.';
@@ -42,13 +43,14 @@ export function weaponMasteryAllocationError(allocation: Allocation, data: TreeD
     let count = 0;
     for (const key of exclusiveFor(allocation, set)) {
       if (data.weaponMasteryKeys.has(key)) count++;
-      else if (set === 3) return 'Weapon Set 3 can hold Weapon Masteries only.';
     }
     if (count > 1) return 'Only one Weapon Mastery per weapon set.';
     if (count > 0) anyMastery = true;
   }
-  if (anyMastery && !isAllocated(allocation, data.weaponMasteryAnchorKey ?? ''))
-    return 'Weapon Masteries require Manifold Master.';
+  if (!isAllocated(allocation, data.weaponMasteryAnchorKey ?? '')) {
+    if (anyMastery) return 'Weapon Masteries require Manifold Master.';
+    if (allocation.set3.size > 0) return 'Weapon Set 3 requires Manifold Master.';
+  }
   return null;
 }
 
@@ -83,9 +85,19 @@ export function revalidateAllocation(
     const next = roots ? resolveCascade(data, pruned, roots, ascendancyId) : pruned;
     if (next.shared.size === current.shared.size && next.set1.size === current.set1.size &&
       next.set2.size === current.set2.size && next.set3.size === current.set3.size) {
-      return next.shared.size === allocation.shared.size && next.set1.size === allocation.set1.size &&
+      const settled = next.shared.size === allocation.shared.size && next.set1.size === allocation.set1.size &&
         next.set2.size === allocation.set2.size && next.set3.size === allocation.set3.size ? allocation : next;
+      return dropAbsentThirdSet(settled, data);
     }
     current = next;
   }
+}
+
+/** Weapon Set 3 ceases to exist when Manifold Master is not allocated, so its
+ *  branch is dropped like any orphaned allocation — including ordinary
+ *  passives, which a connectivity cascade alone would keep (they hang off the
+ *  main tree, not the anchor). */
+function dropAbsentThirdSet(allocation: Allocation, data: TreeData): Allocation {
+  if (allocation.set3.size === 0 || isAllocated(allocation, data.weaponMasteryAnchorKey ?? '')) return allocation;
+  return { ...allocation, set3: new Set<string>() };
 }

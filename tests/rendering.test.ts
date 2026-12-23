@@ -22,6 +22,16 @@ describe('edge colours', () => {
     expect(edgeState('3', '4', allocation, frontier, new Set(['4']))).toBe('set1');
     expect(edgeState('6', '7', allocation, frontier, new Set(['6']))).toBe('idle');
   });
+
+  it('paints Set 3 branches in both directions and leaves mixed-set edges idle', () => {
+    const three = buildAllocation(['2'], [], ['5'], ['3', '4']);
+    expect(edgeState('2', '3', three, frontier, null)).toBe('set3');
+    expect(edgeState('3', '2', three, frontier, null)).toBe('set3');
+    expect(edgeState('3', '4', three, frontier, null)).toBe('set3');
+    expect(edgeState('3', '5', three, frontier, null)).toBe('idle');
+    const mixed = buildAllocation(['2'], ['4'], ['5'], ['3']);
+    expect(edgeState('3', '4', mixed, frontier, null)).toBe('idle');
+  });
 });
 
 describe('camera geometry', () => {

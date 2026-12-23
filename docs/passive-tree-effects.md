@@ -29,12 +29,12 @@ table ID; exports without the node (all 0.5.x) leave both empty and the mechanic
 stays inert.
 
 Weapon Masteries are allocated per weapon set — never in Main, at most one per
-set, and Set 3 holds masteries only (one free mastery per weapon set). Choosing
-a second mastery in a set replaces the first; removing Manifold Master cascades
-every mastery out. The free masteries never count toward the passive or
-specialization budgets, and their `hideConnection` edges keep the renderer free
-of a Set 3 edge colour. See [weapon-set support](weapon-set-support.md) for the
-full allocation rules.
+set. Weapon Set 3 is a full weapon set (ordinary passives plus its free
+mastery) that exists only while Manifold Master is allocated; removing the
+notable drops its whole branch. Choosing a second mastery in a set replaces the
+first. The free masteries never count toward the passive or specialization
+budgets, and their `hideConnection` edges are never drawn. See
+[weapon-set support](weapon-set-support.md) for the full allocation rules.
 
 The mechanic was verified against the bundled 1.0.0 export (node 50042 and its
 seven `out` targets) and community references carrying the same per-set wording

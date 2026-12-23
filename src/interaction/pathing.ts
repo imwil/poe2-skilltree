@@ -432,6 +432,8 @@ function pruneTreeToReachable(
  *   - **Set 1** is a branch off the main tree: a `set1` node survives iff it's
  *     reachable over `shared ∪ set1`.
  *   - **Set 2** likewise survives iff reachable over `shared ∪ set2`.
+ *   - **Set 3** likewise survives iff reachable over `shared ∪ set3`; the whole
+ *     bucket is dropped when Manifold Master is absent (revalidateAllocation).
  *
  * The main tree is pruned first (independent of the sets), then each set is
  * pruned against the *surviving* main tree — so removing a shared node that a

@@ -10,9 +10,9 @@ export const WEAPON_SET_CAP = 24;
 
 /** Budget counts derived from an {@link Allocation}.
  *
- *  Shared allocations are active in *both* weapon sets, so each set's active
+ *  Shared allocations are active in *every* weapon set, so each set's active
  *  total is `shared + setN` and is validated against the passive-point budget
- *  (base `PASSIVE_CAP` plus bonuses) independently — the two sets can have different active totals
+ *  (base `PASSIVE_CAP` plus bonuses) independently — the sets can have different active totals
  *  and different unspent remainders. The set-specific counts additionally have
  *  their own weapon-set specialization cap (base `WEAPON_SET_CAP` plus bonuses).
  *
@@ -20,13 +20,13 @@ export const WEAPON_SET_CAP = 24;
  *  bucket (they should always be `shared`, but the count is defensive).
  *  Ascendancy starts, multiple-choice hubs and isFree skills are never counted. */
 export interface BudgetCounts {
-  /** Main-tree (shared) passive nodes — active in both weapon sets. */
+  /** Main-tree (shared) passive nodes — active in every weapon set. */
   shared: number;
   /** Weapon Set 1-only nodes (weapon-set 1 specialization used). */
   set1: number;
   /** Weapon Set 2-only nodes (weapon-set 2 specialization used). */
   set2: number;
-  /** Weapon Set 3-only nodes (Weapon Masteries are free, so always 0). */
+  /** Weapon Set 3-only nodes (Weapon Set 3 specialization used). */
   set3: number;
   /** Passive points active in Weapon Set 1 (`shared + set1`). */
   activeIn1: number;

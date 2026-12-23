@@ -14,8 +14,8 @@ export default function WeaponSetControls({ data }: Readonly<{ data: TreeData }>
   const setEnabled = useStore((s) => s.setWeaponSetsEnabled);
   const counts = countBudgets(allocation, ascendancyId, data);
   const caps = effectiveBudgetCaps(allocation, ascendancyId, data);
-  // Weapon Set 3 exists only while Manifold Master is allocated, and holds
-  // Weapon Masteries only — one free Mastery per weapon set.
+  // Weapon Set 3 is a full weapon set that exists only while Manifold Master
+  // is allocated; it also holds that set's one free Weapon Mastery.
   const thirdSet = data.weaponMasteryAnchorKey !== null && isAllocated(allocation, data.weaponMasteryAnchorKey);
   const masteryIn = (bucket: 'set1' | 'set2' | 'set3'): string => {
     for (const key of allocation[bucket]) {
@@ -53,11 +53,14 @@ export default function WeaponSetControls({ data }: Readonly<{ data: TreeData }>
             note={`${caps.passive - counts.activeIn1} remaining`} emphasized={mode === 'set1'} />
           <BudgetChip kind="passive" label="Set 2 passives" count={counts.activeIn2} cap={caps.passive}
             note={`${caps.passive - counts.activeIn2} remaining`} emphasized={mode === 'set2'} />
+          {(thirdSet || counts.set3 > 0) && <BudgetChip kind="passive" label="Set 3 passives" count={counts.activeIn3} cap={caps.passive}
+            note={`${caps.passive - counts.activeIn3} remaining`} emphasized={mode === 'set3'} />}
         </div>
         <div className="toolbar-point-breakdown" aria-label="Passive breakdown">
           <BudgetChip kind="passive" label="Shared" count={counts.shared} />
           <BudgetChip kind="weaponSet1" label="Set 1 specialization" count={counts.set1} cap={caps.weaponSet} />
           <BudgetChip kind="weaponSet2" label="Set 2 specialization" count={counts.set2} cap={caps.weaponSet} />
+          {(thirdSet || counts.set3 > 0) && <BudgetChip kind="weaponSet3" label="Set 3 specialization" count={counts.set3} cap={caps.weaponSet} />}
         </div>
       </> : <BudgetChip kind="passive" label="Passives" count={counts.shared} cap={caps.passive} />}
       {ascendancyId && <div className="toolbar-ascendancy-budget">

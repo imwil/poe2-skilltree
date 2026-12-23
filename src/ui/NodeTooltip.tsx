@@ -1,5 +1,5 @@
 import { useStore } from '../state/store';
-import { bucketOf, type AllocationMode } from '../state/allocation';
+import { bucketOf, isAllocated, type AllocationMode } from '../state/allocation';
 import { tokenizeStatLine } from '../interaction/statsMarkup';
 import { useMemo } from 'react';
 import KeyboardNodeInspector from './KeyboardNodeInspector';
@@ -33,6 +33,9 @@ export default function NodeTooltip() {
   );
   const isMobile = hovered?.inputType === 'touch';
   const nodeKey = hovered?.nodeKey;
+  // Weapon Set 3 exists only while Manifold Master is allocated.
+  const thirdSet = data !== null && data.weaponMasteryAnchorKey !== null &&
+    isAllocated(allocation, data.weaponMasteryAnchorKey);
   const pointerRemoval = hovered?.inputType === 'mouse' || hovered?.inputType === 'pen';
   const proposal = useMemo(() => nodeKey && data && !data.nodes[nodeKey]?.isBlighted && (bucketOf(allocation, nodeKey) === null || (pointerRemoval && !data.nodes[nodeKey]?.isGenericAttribute))
     ? proposeNodeEdit(nodeKey, data, { allocation, ascendancyId, className, allocationMode }) : null,
@@ -54,7 +57,7 @@ export default function NodeTooltip() {
 
   const error = typeof proposal === 'string' ? proposal : proposal?.error;
   const contents = <>
-    <NodeTooltipContents node={node} bucket={bucket} dismissible={isMobile} />
+    <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} dismissible={isMobile} />
     {proposal && typeof proposal !== 'string' && proposal.path.length > 0 &&
       <div className="node-tooltip-note">{pathCost(allocation, proposal.next, data, ascendancyId)}</div>}
     {error && hovered.inputType !== 'keyboard' && <div className="node-tooltip-note">{error}</div>}
@@ -70,7 +73,7 @@ export default function NodeTooltip() {
   );
 }
 
-function NodeTooltipContents({ node, bucket, dismissible }: Readonly<{ node: TreeNode; bucket: AllocationMode | null; dismissible?: boolean }>) {
+function NodeTooltipContents({ node, bucket, thirdSet, dismissible }: Readonly<{ node: TreeNode; bucket: AllocationMode | null; thirdSet: boolean; dismissible?: boolean }>) {
   const stats = node.stats ?? [];
   return (
     <>
@@ -88,16 +91,26 @@ function NodeTooltipContents({ node, bucket, dismissible }: Readonly<{ node: Tre
           ))}
         </ul>
       )}
-      {bucket && <AllocationState bucket={bucket} />}
+      {bucket && <AllocationState bucket={bucket} thirdSet={thirdSet} />}
       {node.isBlighted && <InstillingInfo node={node} />}
     </>
   );
 }
 
 /** Footer block showing the weapon-set allocation state of an allocated node:
- *  which bucket it's in and which weapon sets it's active / inactive in. */
-function AllocationState({ bucket }: Readonly<{ bucket: AllocationMode }>) {
-  const lines = ALLOCATION_STATE_LINES[bucket];
+ *  which bucket it's in and which weapon sets it's active / inactive in.
+ *  Weapon Set 3 exists only while Manifold Master is allocated, so the other
+ *  sets' inactive lists and the shared active list grow by one set with it. */
+function AllocationState({ bucket, thirdSet }: Readonly<{ bucket: AllocationMode; thirdSet: boolean }>) {
+  const name = (set: number) => `Weapon Set ${set}`;
+  const existing = thirdSet ? [1, 2, 3] : [1, 2];
+  const self = bucket === 'set1' ? 1 : bucket === 'set2' ? 2 : bucket === 'set3' ? 3 : 0;
+  const lines: ReadonlyArray<{ label: string; value: string }> = self === 0
+    ? [{ label: 'Allocated', value: 'Shared' },
+       { label: 'Active in', value: existing.map(name).join(' and ') }]
+    : [{ label: 'Allocated', value: `${name(self)} only` },
+       { label: 'Active in', value: self === 3 ? `${name(3)} (Manifold Master)` : name(self) },
+       { label: 'Inactive in', value: existing.filter((set) => set !== self).map(name).join(' and ') }];
   return (
     <div style={allocStateStyle}>
       {lines.map((line) => (
@@ -109,27 +122,6 @@ function AllocationState({ bucket }: Readonly<{ bucket: AllocationMode }>) {
     </div>
   );
 }
-
-const ALLOCATION_STATE_LINES: Record<AllocationMode, ReadonlyArray<{ label: string; value: string }>> = {
-  shared: [
-    { label: 'Allocated', value: 'Shared' },
-    { label: 'Active in', value: 'Weapon Set 1 and Weapon Set 2' },
-  ],
-  set1: [
-    { label: 'Allocated', value: 'Weapon Set 1 only' },
-    { label: 'Active in', value: 'Weapon Set 1' },
-    { label: 'Inactive in', value: 'Weapon Set 2' },
-  ],
-  set2: [
-    { label: 'Allocated', value: 'Weapon Set 2 only' },
-    { label: 'Active in', value: 'Weapon Set 2' },
-    { label: 'Inactive in', value: 'Weapon Set 1' },
-  ],
-  set3: [
-    { label: 'Allocated', value: 'Weapon Set 3 only' },
-    { label: 'Active in', value: 'Weapon Set 3 (Manifold Master)' },
-  ],
-};
 
 
 // A single stat string may itself contain `\n`-separated lines and embedded

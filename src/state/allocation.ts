@@ -5,13 +5,14 @@ import { pruneConstraintLocked } from '../data/normalize';
  * Weapon-set allocation model (see docs/weapon-set-support.md).
  *
  * A node is allocated into exactly one of four buckets:
- *   - `shared` — active in both weapon sets
+ *   - `shared` — active in every weapon set
  *   - `set1`   — active only when Weapon Set 1 is the active set
  *   - `set2`   — active only when Weapon Set 2 is the active set
  *   - `set3`   — active only when Weapon Set 3 is the active set
  *
  * Weapon Set 3 exists only while Manifold Master (1.0.0 Duelist1 notable) is
- * allocated and holds Weapon Mastery nodes only — see `weaponMasteryKeys`.
+ * allocated; it holds ordinary passives plus that set's one free Weapon
+ * Mastery — see `weaponMasteryKeys`.
  *
  * The "active tree" for weapon set N is `shared ∪ setN` — that's what the
  * pathing treats as the allocated frontier. Other sets' exclusive nodes are

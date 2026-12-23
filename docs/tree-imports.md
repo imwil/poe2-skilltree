@@ -79,8 +79,9 @@ are legitimate game changes, not adapter bugs:
   Weapon Set / Select 1 free Weapon Mastery for each Weapon Set" and converts 6
   passive points into weapon-set points. It connects out to seven free Weapon
   Mastery nodes (`isFree`, `hideConnection`, Duelist1). Normalization derives the
-  anchor and mastery keys from the table ID; Set 3 holds masteries only, one per
-  weapon set. The mechanic is absent from 0.5.x exports. See
+  anchor and mastery keys from the table ID; Weapon Set 3 is a full weapon set
+  holding ordinary passives plus one free mastery, and exists only while the
+  notable is allocated. The mechanic is absent from 0.5.x exports. See
   [weapon-set support](weapon-set-support.md) and
   [passive tree effects](passive-tree-effects.md); regressions live in
   `tests/weapon-masteries.test.ts`.

@@ -19,8 +19,8 @@ import { ATTRIBUTE_CHOICES, isAttributeChoice,
  *       LEB128 varints, base64url
  *   w1  Weapon Set 1-only allocations (same encoding), omitted when empty
  *   w2  Weapon Set 2-only allocations (same encoding), omitted when empty
- *   w3  Weapon Set 3-only allocations (Weapon Masteries; same encoding),
- *       omitted when empty — the third set exists only with Manifold Master
+ *   w3  Weapon Set 3-only allocations (same encoding), omitted when empty —
+ *       the third set exists only with Manifold Master
  *   ws  active weapon set (1, 2 or 3), omitted when 1
  *   at_<choice>  node keys for each chosen attribute bonus (same encoding)
  *   ad  default bonus for future attribute allocations, omitted when unspecified

@@ -46,14 +46,14 @@ export interface BuildSnapshot {
   version: string;
   className: string;
   ascendancyId: string | null;
-  /** Main-tree (shared) allocations — active in both weapon sets. */
+  /** Main-tree (shared) allocations — active in every weapon set. */
   shared: string[];
   /** Weapon Set 1 branch allocations. */
   set1: string[];
   /** Weapon Set 2 branch allocations. */
   set2: string[];
-  /** Weapon Set 3 branch allocations — Weapon Masteries only, present once
-   *  Manifold Master (1.0.0 Duelist1) is allocated. Absent in older saves. */
+  /** Weapon Set 3 branch allocations — present once Manifold Master
+   *  (1.0.0 Duelist1) is allocated. Absent in older saves. */
   set3?: string[];
   attributeChoices?: AttributeChoices;
   defaultAttribute?: AttributeChoice;

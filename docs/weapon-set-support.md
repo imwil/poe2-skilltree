@@ -14,7 +14,7 @@ interface Allocation {
   shared: ReadonlySet<string>; // the main tree — active in both weapon sets
   set1:   ReadonlySet<string>; // Weapon Set 1 branch
   set2:   ReadonlySet<string>; // Weapon Set 2 branch
-  set3:   ReadonlySet<string>; // Weapon Set 3 — Weapon Masteries only (Manifold Master)
+  set3:   ReadonlySet<string>; // Weapon Set 3 branch (Manifold Master)
 }
 ```
 
@@ -26,30 +26,32 @@ interface Allocation {
 - **Keystones, jewel sockets, and ascendancy skills are shared.** Allocate
   keystones and sockets in Main through a shared-only path. Set previews block
   unallocated keystones and sockets; an already shared one can connect a branch.
-- **Set 3 exists only while Manifold Master is allocated** (1.0.0 Duelist1
-  notable, `AscendancyDuelist1ThreeWeaponSetsNode_` — "Gain an additional Weapon
-  Set / Select 1 free Weapon Mastery for each Weapon Set"). Each weapon set's
-  bucket holds **at most one free Weapon Mastery** — Sets 1 and 2 alongside
-  ordinary passives, and Set 3 **holds masteries only**. Masteries are never in
-  Main and are unlocked solely by Manifold Master; choosing a second mastery in
-  a set replaces the first. Exports without the node (all 0.5.x) derive no
-  mastery keys, so Set 3 stays empty and the mechanic is inert. See
-  [passive tree effects](passive-tree-effects.md).
+- **Set 3 is a full weapon set that exists only while Manifold Master is
+  allocated** (1.0.0 Duelist1 notable, `AscendancyDuelist1ThreeWeaponSetsNode_`
+  — "Gain an additional Weapon Set / Select 1 free Weapon Mastery for each
+  Weapon Set"). It holds ordinary passives like Sets 1 and 2, plus that set's
+  **one free Weapon Mastery**; every set holds at most one mastery and
+  masteries are never in Main. Choosing a second mastery in a set replaces the
+  first. Removing Manifold Master drops the whole Set 3 branch. Exports without
+  the node (all 0.5.x) derive no mastery keys, so Set 3 stays empty and the
+  mechanic is inert. See [passive tree effects](passive-tree-effects.md).
 
 ### Points
 
 A weapon set's **active** total is `shared + setN`, validated against the
-passive-point budget *independently per set* (shared counts toward both). The
-set-specific count additionally has its own specialization cap.
+passive-point budget *independently per set* (shared counts toward every set).
+The set-specific count additionally has its own specialization cap.
 
 ```text
 shared + set1 ≤ PASSIVE_CAP + allocated grantedPassivePoints
 shared + set2 ≤ PASSIVE_CAP + allocated grantedPassivePoints
+shared + set3 ≤ PASSIVE_CAP + allocated grantedPassivePoints
 set1 ≤ WEAPON_SET_CAP + allocated weaponPassivePointsGranted
 set2 ≤ WEAPON_SET_CAP + allocated weaponPassivePointsGranted
+set3 ≤ WEAPON_SET_CAP + allocated weaponPassivePointsGranted
 ```
 
-The two sets can have different active totals and different unspent remainders.
+The sets can have different active totals and different unspent remainders.
 Base caps enforced by the planner are constants in [`src/state/budgets.ts`](../src/state/budgets.ts):
 123 passives from levels and campaign rewards, 24 specialized points per set
 from the campaign, and 8 ascendancy points counted separately. These limits
@@ -74,10 +76,9 @@ Oracle and Pathfinder can grant ordinary passive points. Weapon Master adds
 passive total. Manifold Master's 6-point conversion into weapon-set points is
 accounted the same way (its `weaponPassivePointsGranted: 6` raises the
 specialization cap; the -6 passive conversion is not subtracted). Weapon
-Masteries are `isFree`, so Set 3 adds no points to any total — its active total
-equals shared and its specialization count is always 0 (the budget check is a
-defensive invariant). The displayed counters and edit/import checks use these
-same caps.
+Masteries are `isFree` and never count toward a total; Set 3's ordinary
+passives count exactly like Sets 1 and 2. The displayed counters and
+edit/import checks use these same caps.
 These exceptions are present in all bundled exports; see GGG's
 [Weapon Master patch notes](https://www.pathofexile.com/forum/view-thread/3826682)
 and the [weapon-set rules](https://www.poe2wiki.net/wiki/Weapon_set).
@@ -101,8 +102,8 @@ editing; clicks add/remove nodes only in that tree:
 - **Set 1** — frontier `shared ∪ set1`, blocks `set2 ∪ set3`.
 - **Set 2** — frontier `shared ∪ set2`, blocks `set1 ∪ set3`.
 - **Set 3** — frontier `shared ∪ set3`, blocks `set1 ∪ set2`. The Set 3 segment
-  is disabled until Manifold Master is allocated, and holds Weapon Masteries
-  only — an ordinary passive clicked there is rejected.
+  is disabled until Manifold Master is allocated; the branch then holds ordinary
+  passives like Sets 1 and 2, plus that set's one free Weapon Mastery.
 
 Weapon Masteries are edited like multiple-choice options: clicking a second
 mastery while editing that set replaces the first through the same undoable
@@ -121,8 +122,10 @@ node-conversion between trees — switch mode and re-allocate.
 `resolveCascade` ([`src/interaction/pathing.ts`](../src/interaction/pathing.ts))
 revalidates after every edit: the main tree is pruned to shared-only
 reachability first, then each set is pruned against the *surviving* main tree —
-so removing a shared node correctly drops any branch that hung off it,
-including every Weapon Mastery when Manifold Master is removed.
+so removing a shared node correctly drops any branch that hung off it. Removing
+Manifold Master additionally drops the whole Set 3 branch, because the third
+set ceases to exist with the notable even though its passives stay reachable
+from the main tree.
 Mouse hover previews cascades with red rings and a concise refund; clicking
 commits once, with Undo recovery. Touch and keyboard cascades use confirmation,
 with per-tree counts only when multiple trees are affected. Leaf removal can be immediate;
@@ -131,27 +134,27 @@ Constraint gates, radius anchors, and optionless multiple-choice hubs are
 recomputed until the cascade settles. Replacing a multiple-choice option
 prunes the previous option's dependent branch in the same undoable edit.
 Switching ascendancy removes the previous ascendancy's skills and revalidates
-the remaining main tree and both sets, then clears history and transient context.
+the remaining main tree and all sets, then clears history and transient context.
 
 ## Rendering
 
-Both trees are always visible. Nodes paint with the normal allocated frame; the
+All trees are always visible. Nodes paint with the normal allocated frame; the
 **edge colour** carries the set identity ([`edgeState.ts`](../src/render/tree/edgeState.ts)):
-main = gold, Set 1 = green, Set 2 = red. A Set 1 ↔ Set 2 edge belongs to neither
-tree and stays uncoloured. Weapon Mastery nodes carry `hideConnection` in the
-export, so the edges touching them are never drawn — Set 3 allocations paint as
-allocated frames without a coloured edge, and no Set 3 edge colour is needed.
+main = gold, Set 1 = green, Set 2 = red, Set 3 = violet. A mixed set↔set edge
+belongs to no weapon-set tree and stays uncoloured. Weapon Mastery nodes carry
+`hideConnection` in the export, so the edges touching them are never drawn —
+mastery allocations paint as allocated frames only.
 
-All five edge states (including blue path preview) share the stroke system in
+All six edge states (including blue path preview) share the stroke system in
 `src/render/tree/edgeStyle.ts`, also used by ascendancy connections. Base widths
 at the initial fitted camera are 1.65 CSS px for inactive, 2.7 px for
-allocated/shared and both weapon sets, and 3 px for preview. Widths grow with the zoom ratio
+allocated/shared and every weapon set, and 3 px for preview. Widths grow with the zoom ratio
 to the power 0.35, clamped to 0.7–2.2 px for inactive, 1.25–3.4 px for allocated
-paths, and 1.45–3.6 px for preview. Allocated gold/green/red paths additionally
+paths, and 1.45–3.6 px for preview. Allocated gold/green/red/violet paths additionally
 receive a 10% width reduction at the initial fit and below (2.43 px at fit),
 easing smoothly back to their previous width between 1× and 2× fitted zoom.
 The 1.25 px minimum still applies; inactive and blue preview widths are unchanged.
-Gold is `#E1C36C`, green `#70C991`, red `#E27273`, and preview `#779FFF`;
+Gold is `#E1C36C`, green `#70C991`, red `#E27273`, violet `#B48EE8`, and preview `#779FFF`;
 inactive stays `#766B58`. The reference remains the initial fit when
 restoring a camera. A 0.65 px dark underlay on each side separates strokes from
 background artwork, without blur or animation.
@@ -170,22 +173,24 @@ A "Weapon Sets" checkbox (off by default) gates the whole feature. When off:
 the edit selector is hidden, editing is forced to the main tree, counters
 collapse to a single passive counter with the effective cap for shared-only
 builds, and tooltips omit weapon-set wording. Builds retaining set allocations
-keep both active totals, remaining points and the shared/specialization breakdown
-visible, with a note to enable the controls to edit those allocations.
+keep every active total, remaining points and the shared/specialization
+breakdown visible, with a note to enable the controls to edit those allocations.
 It's a free user preference (not persisted); loading a build that already uses
 sets flips it on so points are never hidden.
 
 The toggle, **Editing: Main / Set 1 / Set 2 / Set 3**, and point overview share one
 toolbar area. The Set 3 segment enables only while Manifold Master is allocated.
 While it is allocated, a hint line lists each weapon set's Weapon Mastery
-(Set 1 · Set 2 · Set 3) and reminds that picking another replaces it. Both
-active passive totals and remaining points stay visible; only the edited set is
-emphasized, with neither card selected in Main. Cards are labelled **Set 1
-passives** / **Set 2 passives** and show remaining points. A three-column
-breakdown shows shared passives and each set's specialization usage/cap, with
-labels above values. Ascendancy points have a separate row. These counters use
-`countBudgets` and `effectiveBudgetCaps`. Turning the toggle off preserves set
-allocations and their budget counters.
+(Set 1 · Set 2 · Set 3) and reminds that picking another replaces it. The active
+passive totals and remaining points stay visible; only the edited set is
+emphasized, with no card selected in Main. Cards are labelled **Set 1
+passives** / **Set 2 passives** / **Set 3 passives** and show remaining points —
+the Set 3 card and its specialization chip appear while Manifold Master is
+allocated or Set 3 allocations are retained. The breakdown shows shared
+passives and each set's specialization usage/cap, with labels above values.
+Ascendancy points have a separate row. These counters use `countBudgets` and
+`effectiveBudgetCaps`. Turning the toggle off preserves set allocations and
+their budget counters.
 
 ## Persistence
 
@@ -204,8 +209,9 @@ draft without replacing named builds. Version changes save a separate copy and
 preserve the source; reopening the base URL restores the active copy and its
 version without another edit. Imports return editing to Main and clear hover,
 preview, search, and history. Reconciliation drops unknown keys, empty export records, foreign
-ascendancy skills, locked nodes, and unreachable branches in each bucket;
-mismatched ascendancies become none. Imports use the same fixed-point cascade
+ascendancy skills, locked nodes, unreachable branches in each bucket, and
+Set 3 allocations when Manifold Master is absent; mismatched ascendancies
+become none. Imports use the same fixed-point cascade
 as edits, including legal radius anchors and removal of optionless
 multiple-choice hubs. Conflicting options for one hub are rejected.
 Over-budget builds and exclusive keystones/sockets are rejected rather than
@@ -214,8 +220,8 @@ Legacy exclusive ascendancy skills can safely become shared because their
 ascendancy connection is independent of the weapon-set branch. Weapon Masteries
 are the exception — they stay in their set bucket, because the game assigns
 them per weapon set. Imports reject a Mastery in Main or two Masteries in one
-set; an orphaned Mastery (no Manifold Master) is dropped by the same
-unreachable-branch cascade.
+set; orphaned Masteries and Set 3 allocations without Manifold Master are
+dropped by the same cascade.
 
 ## In-game Build Planner export
 
@@ -229,7 +235,8 @@ tree key. Ascendancy passives remain shared — Weapon Masteries are the excepti
 and carry the `weapon_set` of the set holding them — and implicit start nodes
 are omitted.
 Missing IDs, unavailable passives, and locked nodes fail export rather than losing
-allocations silently. Export includes both weapon sets even when their UI toggle is off.
+allocations silently. Export includes every weapon set even when the UI toggle
+is off.
 
 The mobile export dialog downloads the file and links to GGG's account upload
 page. It does not sign in or upload on the user's behalf.

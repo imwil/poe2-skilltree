@@ -5,13 +5,13 @@ import type { RawTreeData, TreeData } from '../src/data/types';
 import { normalizeTreeData } from '../src/data/normalize';
 import { VERSIONS } from '../src/data/versions';
 import { buildAllocation } from '../src/state/allocation';
-import { countBudgets } from '../src/state/budgets';
-import { exclusiveAllocationError, shareAscendancyAllocation, weaponMasteryAllocationError } from '../src/state/buildRules';
+import { countBudgets, WEAPON_SET_CAP } from '../src/state/budgets';
+import { exclusiveAllocationError, revalidateAllocation, shareAscendancyAllocation, weaponMasteryAllocationError } from '../src/state/buildRules';
 import { createGggBuild } from '../src/state/gggBuild';
 import { reconcileSnapshot } from '../src/state/persistence';
 import { useStore } from '../src/state/store';
 import { decodeShareHash, encodeShareHash, reconcileShareHash } from '../src/state/shareHash';
-import { makeTree } from './fixtures/tree';
+import { keys, makeTree } from './fixtures/tree';
 
 const url = 'https://poe2planner.app/';
 
@@ -45,26 +45,25 @@ describe('Weapon Mastery rules', () => {
     expect([...data.weaponMasteryKeys].sort()).toEqual(['21', '22']);
   });
 
-  it('rejects Masteries in Main, two in one set, ordinary passives in Set 3, and any Mastery without the anchor', () => {
+  it('rejects Masteries in Main, two in one set, and any Set 3 use without the anchor', () => {
     const data = masteryTree();
     expect(weaponMasteryAllocationError(buildAllocation(['21'], [], []), data))
       .toBe('Weapon Masteries are allocated per weapon set. Switch Editing to a weapon set.');
     expect(weaponMasteryAllocationError(buildAllocation([], ['21', '22'], []), data))
       .toBe('Only one Weapon Mastery per weapon set.');
-    expect(weaponMasteryAllocationError(buildAllocation([], [], [], ['2']), data))
-      .toBe('Weapon Set 3 can hold Weapon Masteries only.');
     expect(weaponMasteryAllocationError(buildAllocation([], ['21'], []), data))
       .toBe('Weapon Masteries require Manifold Master.');
+    // Ordinary passives in Set 3 also require the anchor — the set does not exist without it.
+    expect(weaponMasteryAllocationError(buildAllocation([], [], [], ['2']), data))
+      .toBe('Weapon Set 3 requires Manifold Master.');
   });
 
-  it('accepts one Mastery per set with the anchor allocated, plus ordinary passives beside it in Sets 1/2', () => {
+  it('accepts one Mastery per set with the anchor allocated, plus ordinary passives in every set', () => {
     const data = masteryTree();
-    // Set 1 holds an ordinary passive and its Mastery; Set 2 an ordinary passive; Set 3 empty.
-    expect(weaponMasteryAllocationError(buildAllocation(['20'], ['2', '21'], ['3'], []), data)).toBeNull();
-    // Set 3 holds its Mastery only.
-    expect(weaponMasteryAllocationError(buildAllocation(['20'], [], [], ['21']), data)).toBeNull();
-    // Masteries in different sets coexist.
-    expect(weaponMasteryAllocationError(buildAllocation(['20'], ['21'], [], ['22']), data)).toBeNull();
+    // Set 1 holds an ordinary passive and its Mastery; Set 2 an ordinary passive; Set 3 its Mastery.
+    expect(weaponMasteryAllocationError(buildAllocation(['20'], ['2', '21'], ['3'], ['22']), data)).toBeNull();
+    // Set 3 holds ordinary passives just like Sets 1 and 2.
+    expect(weaponMasteryAllocationError(buildAllocation(['20'], ['2'], ['3'], ['4']), data)).toBeNull();
   });
 
   it('exempts Masteries from the exclusive-node rule and never migrates them to shared', () => {
@@ -75,11 +74,46 @@ describe('Weapon Mastery rules', () => {
     expect(moved.shared.size).toBe(0);
   });
 
-  it('counts Masteries as free and reports Set 3 totals', () => {
+  it('counts Masteries as free, ordinary Set 3 passives as specialization, and reports Set 3 totals', () => {
     const data = masteryTree();
-    expect(countBudgets(buildAllocation(['20'], ['21'], [], ['22']), 'Witch1', data)).toEqual({
-      shared: 0, set1: 0, set2: 0, set3: 0, activeIn1: 0, activeIn2: 0, activeIn3: 0, ascendancy: 1,
+    expect(countBudgets(buildAllocation(['20'], ['21'], [], ['2', '22']), 'Witch1', data)).toEqual({
+      shared: 0, set1: 0, set2: 0, set3: 1, activeIn1: 0, activeIn2: 0, activeIn3: 1, ascendancy: 1,
     });
+  });
+
+  it('rejects Set 3 over the specialization cap like the other sets, then accepts the cap', () => {
+    const passives = keys(100, WEAPON_SET_CAP + 6);
+    const data = makeTree({
+      '10': { out: ['11', '20'] },
+      '20': { id: 'AscendancyDuelist1ThreeWeaponSetsNode_', ascendancyId: 'Witch1', in: ['10'], out: ['21'] },
+      '21': { id: 'MasteryA', isFree: true, ascendancyId: 'Witch1', in: ['20'] },
+      ...Object.fromEntries(passives.map((key) => [key, { in: ['1'] }])),
+    });
+    data.nodes['1']!.out.push(...passives);
+    const state = ready(data, 'Witch', 'Witch1');
+    expect(state.tryAllocate(buildAllocation(['20'], [], [], passives.slice(0, WEAPON_SET_CAP + 1)), data)).toBe(false);
+    expect(useStore.getState().validationMessage)
+      .toBe(`Weapon Set 3 would exceed the weapon set point limit (${WEAPON_SET_CAP}). Refund weapon set points first.`);
+    expect(useStore.getState().weaponSet3RejectionTick).toBe(1);
+    expect(state.tryAllocate(buildAllocation(['20'], [], [], passives.slice(0, WEAPON_SET_CAP)), data)).toBe(true);
+    expect(useStore.getState().allocation.set3.size).toBe(WEAPON_SET_CAP);
+  });
+
+  it('drops the Set 3 branch when Manifold Master leaves the build', () => {
+    const data = masteryTree();
+    const state = ready(data, 'Witch', 'Witch1');
+    expect(state.tryAllocate(buildAllocation(['20'], [], [], ['2']), data)).toBe(true);
+    expect(useStore.getState().allocation.set3.has('2')).toBe(true);
+    // Revalidation drops the whole Set 3 branch even though its passives stay
+    // reachable from the main tree — the set ceases with the anchor.
+    expect(revalidateAllocation(buildAllocation(['20'], [], [], ['2']), data, 'Witch', 'Witch1').set3.size).toBe(1);
+    expect(revalidateAllocation(buildAllocation([], [], [], ['2']), data, 'Witch', 'Witch1').set3.size).toBe(0);
+    state.requestRemoval('20', data);
+    expect(useStore.getState().pendingRemoval).not.toBeNull();
+    state.confirmRemoval();
+    const allocation = useStore.getState().allocation;
+    expect(allocation.shared.has('20')).toBe(false);
+    expect(allocation.set3.size).toBe(0);
   });
 
   it('rejects committing and loading a snapshot with a Mastery in Main', () => {
@@ -111,6 +145,15 @@ describe('Weapon Mastery rules', () => {
     // A conflicting double Mastery in one set is rejected outright.
     expect(reconcileSnapshot({ version: 'test', className: 'Witch', ascendancyId: 'Witch1',
       shared: ['20'], set1: ['21', '22'], set2: [] }, data)).toBeNull();
+    // Set 3 without the anchor is dropped like a locked branch; with it, kept.
+    expect(reconcileSnapshot({ version: 'test', className: 'Witch', ascendancyId: 'Witch1',
+      shared: [], set1: [], set2: [], set3: ['2'] }, data)).toEqual({
+      className: 'Witch', ascendancyId: 'Witch1', shared: [], set1: [], set2: [],
+    });
+    expect(reconcileSnapshot({ version: 'test', className: 'Witch', ascendancyId: 'Witch1',
+      shared: ['20'], set1: [], set2: [], set3: ['2'] }, data)).toEqual({
+      className: 'Witch', ascendancyId: 'Witch1', shared: ['20'], set1: [], set2: [], set3: ['2'],
+    });
   });
 });
 
@@ -138,9 +181,9 @@ describe('Manifold Master in export 1.0.0', () => {
     expect(useStore.getState().validationMessage)
       .toBe('Weapon Masteries are allocated per weapon set. Switch Editing to a weapon set.');
     expect(useStore.getState().allocation.shared.has('18262')).toBe(false);
-    // Masteries without the anchor cannot be committed even when hand-built.
+    // Set 3 without the anchor cannot be committed even when hand-built.
     expect(useStore.getState().tryAllocate(buildAllocation([], [], [], ['15083']), data)).toBe(false);
-    expect(useStore.getState().validationMessage).toBe('Weapon Set 3 can hold Weapon Masteries only.');
+    expect(useStore.getState().validationMessage).toBe('Weapon Set 3 requires Manifold Master.');
   });
 
   it('replaces the second Mastery in the same set through the removal review, with undo', () => {
@@ -217,7 +260,10 @@ describe('exports without Manifold Master', () => {
     const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
     expect(data.weaponMasteryAnchorKey).toBeNull();
     expect(data.weaponMasteryKeys.size).toBe(0);
-    expect(weaponMasteryAllocationError(buildAllocation(['x'], ['y'], ['z'], ['w']), data)).toBeNull();
+    expect(weaponMasteryAllocationError(buildAllocation(['x'], ['y'], ['z']), data)).toBeNull();
+    // Set 3 cannot exist at all in these exports.
+    expect(weaponMasteryAllocationError(buildAllocation(['x'], ['y'], ['z'], ['w']), data))
+      .toBe('Weapon Set 3 requires Manifold Master.');
     // A 1.0.0-style Set 3 snapshot cannot leak in: the anchor key does not exist here.
     expect(reconcileSnapshot({ version, className: 'Witch', ascendancyId: null,
       shared: [], set1: [], set2: [], set3: ['50042'] }, data)).toEqual({

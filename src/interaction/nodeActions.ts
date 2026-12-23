@@ -35,8 +35,6 @@ export function proposeNodeEdit(key: string, data: TreeData, state: ProposalStat
   if (bucket && bucket !== state.allocationMode) return `Switch Editing to ${modeName[bucket]} to edit this node.`;
   if (mastery && state.allocationMode === 'shared' && !bucket)
     return 'Weapon Masteries are allocated per weapon set. Switch Editing to a weapon set.';
-  if (!mastery && state.allocationMode === 'set3' && !bucket)
-    return 'Weapon Set 3 can hold Weapon Masteries only.';
   let next: Allocation;
   let path: readonly string[] = [];
   if (bucket) next = removeKey(state.allocation, key);

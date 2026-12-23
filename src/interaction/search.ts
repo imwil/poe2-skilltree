@@ -1,6 +1,7 @@
-import type { TreeData } from '../data/types';
+import type { TreeData, TreeNode } from '../data/types';
 import { stripStatsMarkup } from './statsMarkup';
 import { computeConstraintHiddenKeys } from '../data/normalize';
+import { displayNode } from '../data/classOverrides';
 
 /**
  * Search index for a single loaded tree.
@@ -24,14 +25,17 @@ export interface SearchEntry {
   haystack: string;
 }
 
-export function buildSearchIndex(data: TreeData): SearchEntry[] {
+export function buildSearchIndex(data: TreeData, resolve?: (key: string, node: TreeNode) => TreeNode): SearchEntry[] {
   const out: SearchEntry[] = [];
-  for (const [key, node] of Object.entries(data.nodes)) {
+  for (const [key, raw] of Object.entries(data.nodes)) {
     if (key === 'root') continue;
-    if (node.isMastery) continue;
-    if (node.x === undefined || node.y === undefined) continue;
-    if (node.ascendancyId && !data.playableAscendancyIds.has(node.ascendancyId)) continue;
+    if (raw.isMastery) continue;
+    if (raw.x === undefined || raw.y === undefined) continue;
+    if (raw.ascendancyId && !data.playableAscendancyIds.has(raw.ascendancyId)) continue;
 
+    // Shared-start classes swap a few nodes one-for-one; index the display
+    // node so searching a class's own wording finds its node.
+    const node = resolve?.(key, raw) ?? raw;
     const name = node.name ?? '';
     const stats = (node.stats ?? []).map(stripStatsMarkup).join(' ');
     const haystack = normalizeForSearch(`${name} ${stats}`);
@@ -41,13 +45,21 @@ export function buildSearchIndex(data: TreeData): SearchEntry[] {
   return out;
 }
 
-const indices = new WeakMap<TreeData, SearchEntry[]>();
+const indices = new WeakMap<TreeData, Map<string, SearchEntry[]>>();
 
-export function visibleSearchMatches(query: string, data: TreeData, ascendancyId: string | null, allocated: ReadonlySet<string>) {
-  let index = indices.get(data);
+export function visibleSearchMatches(
+  query: string, data: TreeData, className: string | null, ascendancyId: string | null, allocated: ReadonlySet<string>,
+) {
+  const context = `${className ?? ''}|${ascendancyId ?? ''}`;
+  let perData = indices.get(data);
+  if (!perData) {
+    perData = new Map();
+    indices.set(data, perData);
+  }
+  let index = perData.get(context);
   if (!index) {
-    index = buildSearchIndex(data);
-    indices.set(data, index);
+    index = buildSearchIndex(data, (key, node) => displayNode(data, key, className, ascendancyId) ?? node);
+    perData.set(context, index);
   }
   return filterConstraintHidden(findMatches(query, index), data, ascendancyId, allocated);
 }

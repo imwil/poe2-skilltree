@@ -18,6 +18,10 @@ export interface Ascendancy {
   image: string;
   offsetX: number;
   offsetY: number;
+  /** Base node key → `skillOverrides` id. Nodes whose display swaps for this
+   *  ascendancy (e.g. Abyssal Lich replacing a few Lich nodes); resolved by
+   *  `displayNode` in src/data/classOverrides.ts. */
+  overridePairs?: Record<string, number> | unknown[];
   flavourText?: string;
   flavourTextColour?: string;
   flavourTextSize?: number;
@@ -136,6 +140,11 @@ export interface SkillOverride {
   name: string;
   icon: string;
   stats: string[];
+  /** Node kind of the override row when the export carries it. Canvas icon
+   *  frames are keyed by kind, so `displayNode` in src/data/classOverrides.ts
+   *  prefers these over the base node's flags. */
+  isNotable?: boolean;
+  isKeystone?: boolean;
   grantedStrength?: number;
   grantedDexterity?: number;
   grantedIntelligence?: number;

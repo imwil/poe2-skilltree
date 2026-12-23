@@ -75,6 +75,15 @@ are legitimate game changes, not adapter bugs:
   shortest Mercenary path to Bond of the Ape (712) is now 20 nodes (was 25), so the
   >24-specialization regression needs a farther target.
 
+Implemented across every bundled version (the mechanic exists in 0.5.x too):
+**class/ascendancy display overrides**. Shared-start classes show different
+passives at a few positions — e.g. Witch and Sorceress swap "Minion Life" and
+"Mana Regeneration Rate" four hops from their shared start, one-for-one. The
+export encodes this via `classes[].overridePairs` / `ascendancies[].overridePairs`
+(1.0.0: 223 class + 13 ascendancy pairs; 0.5.x: 61 + 13). The planner resolves
+those display swaps for tooltip, inspector, search and canvas sprites; base node
+keys remain the allocation identity. See `docs/passive-tree-effects.md`.
+
 ### Test updates
 
 Regression tests were made version-aware so older exports keep their original
@@ -133,6 +142,9 @@ console errors and no failed HTTP requests in any step):
   underlying mechanics (multiple-choice pruning, radius cascade, weapon-set
   isolation) remain covered by the older-version runs and by the synthetic-tree
   unit tests.
+- Class/ascendancy `overridePairs` display swaps are applied in the UI, but the
+  in-game `.build` skill-id convention for switchable nodes is unverified, so the
+  GGG export/import path still uses base node keys.
 
 ## 0.5.5
 

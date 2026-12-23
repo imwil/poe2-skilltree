@@ -4,6 +4,7 @@ import type { AtlasBundle } from '../atlas';
 import { Container, Rectangle, Graphics, Sprite } from 'pixi.js';
 import { spritesForNode } from '../frameForNode';
 import type { NodeState } from '../frameForNode';
+import { displayNode } from '../../data/classOverrides';
 import type { ClusterInfo } from './geometry';
 import type { MountContext } from './types';
 import { attachNodeInteraction } from './nodeInteraction';
@@ -27,6 +28,8 @@ export function applyNodeStates(
   prevStates: Map<string, string>,
   allocated: ReadonlySet<string>,
   previewPath: readonly string[] | null,
+  className: string | null,
+  ascendancyId: string | null,
   choices: AttributeChoices = {},
   defaultChoice: AttributeChoice | null = null,
 ): void {
@@ -35,12 +38,36 @@ export function applyNodeStates(
     const next = computeNodeState(key, allocated, previewSet);
     const original = data.nodes[key];
     if (!original) continue;
-    const node = attributeNode(original, choices[key] ?? (next === 'preview' ? defaultChoice ?? undefined : undefined), data);
+    const node = attributeNode(spriteNode(data, atlases, key, className, ascendancyId, next),
+      choices[key] ?? (next === 'preview' ? defaultChoice ?? undefined : undefined), data);
     const visualKey = `${next}:${node.icon ?? ''}`;
     if (prevStates.get(key) === visualKey) continue;
     rebuildSpriteContents(wrap, node, atlases, next);
     prevStates.set(key, visualKey);
   }
+}
+
+/** The class/ascendancy display node for `key`, falling back to the base node
+ *  when the atlas packs no frame for the override icon. A couple of 1.0.0
+ *  override icons exist only under a different node kind than the display rule
+ *  picks; drawing the placeholder dot for them would be worse than keeping the
+ *  base sprite. */
+function spriteNode(
+  data: TreeData,
+  atlases: AtlasBundle,
+  key: string,
+  className: string | null,
+  ascendancyId: string | null,
+  state: NodeState,
+): TreeNode {
+  const base = data.nodes[key]!;
+  const displayed = displayNode(data, key, className, ascendancyId);
+  if (!displayed || displayed === base) return base;
+  const icon = spritesForNode(displayed, state).icon;
+  if (!icon) return displayed;
+  const atlas = atlases.atlases.get(icon.atlas);
+  if (atlas && !atlas.textures.has(icon.key)) return base;
+  return displayed;
 }
 
 function computeNodeState(

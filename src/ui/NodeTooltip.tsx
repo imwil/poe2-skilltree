@@ -6,6 +6,7 @@ import KeyboardNodeInspector from './KeyboardNodeInspector';
 import { pathCost, proposeNodeEdit } from '../interaction/nodeActions';
 import { palette, fontDisplay } from './theme';
 import type { TreeNode } from '../data/types';
+import { displayNode } from '../data/classOverrides';
 import { attributeNode } from '../state/attributes';
 import { passiveTooltipNode } from '../interaction/passiveEffects';
 import NodeTooltipFrame from './NodeTooltipFrame';
@@ -37,7 +38,9 @@ export default function NodeTooltip() {
     ? proposeNodeEdit(nodeKey, data, { allocation, ascendancyId, className, allocationMode }) : null,
     [nodeKey, data, allocation, ascendancyId, className, allocationMode, pointerRemoval]);
   if (!hovered || !data || pending) return null;
-  const original = data.nodes[hovered.nodeKey];
+  // Shared-start classes swap a few nodes one-for-one (overridePairs); show
+  // the display node for the selected class/ascendancy.
+  const original = displayNode(data, hovered.nodeKey, className, ascendancyId);
   if (!original?.name) return null;
   const node = passiveTooltipNode(attributeNode(original, choices[hovered.nodeKey], data), data, allocation, ascendancyId);
   // Ascendancy nodes aren't weapon-set-split — suppress the allocation-state

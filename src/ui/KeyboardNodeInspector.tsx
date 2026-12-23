@@ -3,6 +3,7 @@ import { useStore } from '../state/store';
 import { bucketOf } from '../state/allocation';
 import { proposeNodeEdit, modeName } from '../interaction/nodeActions';
 import type { TreeData } from '../data/types';
+import { displayNode } from '../data/classOverrides';
 import { nodePanelTheme } from './theme';
 
 /** Full, scrollable details and actions are explicit keyboard/search inspection,
@@ -24,10 +25,11 @@ export default function KeyboardNodeInspector({ nodeKey, data, children }: Reado
     return () => dialog?.close();
   }, []);
   const dismiss = () => { ref.current?.close(); useStore.getState().dismissInspection(); };
+  const displayed = displayNode(data, nodeKey, state.className, state.ascendancyId);
   return <dialog ref={ref} className="keyboard-node-inspector" style={nodePanelTheme}
     aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); dismiss(); }}
     onKeyDown={(e) => e.stopPropagation()}>
-    <h2 id={titleId} className="visually-hidden">{data.nodes[nodeKey]?.name}</h2>
+    <h2 id={titleId} className="visually-hidden">{displayed?.name ?? data.nodes[nodeKey]?.name}</h2>
     {children}
     <div className="keyboard-node-actions">
       {!inspectionOnly && state.weaponSetsEnabled && <p>Editing: {modeName[state.allocationMode]}</p>}

@@ -43,6 +43,28 @@ paths beyond the radius or sustain their own keystone.
 Removing an anchor or Entwined Realities revalidates shared and both weapon-set
 branches. Ordinary paths can preserve nodes that have an independent connection.
 
+## Class and ascendancy display overrides
+
+Six physical start nodes each serve two classes, and a few positions near them
+(and inside some ascendancies) show different passives per class — in the game
+those nodes swap one-for-one when the class changes. The export encodes the
+swap with `classes[].overridePairs` and `ascendancies[].overridePairs`: a base
+node key mapped to a `skillOverrides` entry. The base node keeps its position,
+links, skill id and allocation identity; the selected class — or its
+ascendancy — displays the override's name, icon and stats in its place. PoB2
+applies the same rule for `isSwitchable` nodes with per-class options.
+
+`src/data/classOverrides.ts` resolves the display node; the pointer tooltip,
+keyboard inspector, search index and canvas sprites consume it. The canvas
+falls back to the base sprite when the atlas packs no frame for the override
+icon (two 1.0.0 pairs pack their icon under a different node kind). Replacement
+ascendancies like Abyssal Lich play on Lich's nodes without carrying their
+`ascendancyId`, so ascendancy pairs key on the selected ascendancy alone.
+
+Allocation, budgets, pathing and serialization keep using base keys, so builds
+and share links stay class-independent. 1.0.0 ships 223 class and 13 ascendancy
+pairs; 0.5.x ships 61 and 13 (Witch, Huntress, Druid).
+
 ## Derived tooltip values
 
 `src/interaction/passiveEffects.ts` derives tooltip values without changing

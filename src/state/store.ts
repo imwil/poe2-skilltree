@@ -445,7 +445,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
 // Invalidate inspection synchronously even when edits originate outside the canvas.
 useStore.subscribe((s, prev) => {
   if (s.allocation !== prev.allocation && s.searchQuery.trim() && s.status.kind === 'ready') {
-    const matches = visibleSearchMatches(s.searchQuery, s.status.data, s.ascendancyId, allAllocated(s.allocation));
+    const matches = visibleSearchMatches(s.searchQuery, s.status.data, s.className, s.ascendancyId, allAllocated(s.allocation));
     if (matches.length !== s.searchMatches.length || matches.some((key, i) => key !== s.searchMatches[i])) {
       s.setSearch(s.searchQuery, matches);
     }

@@ -7,7 +7,7 @@ import { ATTRIBUTE_CHOICES, isAttributeChoice,
 /**
  * URL share-hash format:
  *
- *   #v=<version>&c=<className>&a=<ascendancyId>&n=<…>&w1=<…>&w2=<…>&ws=<1|2>
+ *   #v=<version>&c=<className>&a=<ascendancyId>&n=<…>&w1=<…>&w2=<…>&w3=<…>&ws=<1|2|3>
  *
  *   v   version string (e.g. "0.5.0")
  *   c   class name (e.g. "Witch"). Position-independent (survives export
@@ -19,7 +19,9 @@ import { ATTRIBUTE_CHOICES, isAttributeChoice,
  *       LEB128 varints, base64url
  *   w1  Weapon Set 1-only allocations (same encoding), omitted when empty
  *   w2  Weapon Set 2-only allocations (same encoding), omitted when empty
- *   ws  active weapon set (1 or 2), omitted when 1
+ *   w3  Weapon Set 3-only allocations (Weapon Masteries; same encoding),
+ *       omitted when empty — the third set exists only with Manifold Master
+ *   ws  active weapon set (1, 2 or 3), omitted when 1
  *   at_<choice>  node keys for each chosen attribute bonus (same encoding)
  *   ad  default bonus for future attribute allocations, omitted when unspecified
  *
@@ -41,6 +43,8 @@ export interface ShareHashRaw {
   sharedKeys: string[];
   set1Keys: string[];
   set2Keys: string[];
+  /** Weapon Set 3 (Weapon Masteries) keys — absent on links without them. */
+  set3Keys?: string[];
   attributeChoices?: AttributeChoices;
   defaultAttribute?: AttributeChoice;
 }
@@ -54,6 +58,7 @@ export function encodeShareHash(s: Readonly<ShareHashRaw>): string {
   if (s.sharedKeys.length > 0) parts.push(`n=${encodeNodeKeys(s.sharedKeys)}`);
   if (s.set1Keys.length > 0) parts.push(`w1=${encodeNodeKeys(s.set1Keys)}`);
   if (s.set2Keys.length > 0) parts.push(`w2=${encodeNodeKeys(s.set2Keys)}`);
+  if (s.set3Keys && s.set3Keys.length > 0) parts.push(`w3=${encodeNodeKeys(s.set3Keys)}`);
   for (const choice of ATTRIBUTE_CHOICES) {
     const keys = Object.entries(s.attributeChoices ?? {}).filter(([, value]) => value === choice).map(([key]) => key);
     if (keys.length) parts.push(`at_${choice}=${encodeNodeKeys(keys)}`);
@@ -75,6 +80,7 @@ export function decodeShareHash(hash: string): ShareHashRaw | null {
   const choices = Object.fromEntries(ATTRIBUTE_CHOICES.flatMap((choice) =>
     decodeNodeKeys(params.get(`at_${choice}`) ?? '').map((key) => [key, choice])));
   const defaultAttribute = params.get('ad');
+  const set3Keys = decodeNodeKeys(params.get('w3') ?? '');
   return {
     version,
     className,
@@ -82,6 +88,7 @@ export function decodeShareHash(hash: string): ShareHashRaw | null {
     sharedKeys: decodeNodeKeys(params.get('n') ?? ''),
     set1Keys: decodeNodeKeys(params.get('w1') ?? ''),
     set2Keys: decodeNodeKeys(params.get('w2') ?? ''),
+    ...(set3Keys.length ? { set3Keys } : {}),
     ...(Object.keys(choices).length ? { attributeChoices: choices } : {}),
     ...(isAttributeChoice(defaultAttribute) ? { defaultAttribute } : {}),
   };
@@ -98,7 +105,7 @@ export function reconcileShareHash(
 ): Omit<BuildSnapshot, 'version'> | null {
   return reconcileSnapshot({
     version: raw.version, className: raw.className, ascendancyId: raw.ascendancyId,
-    shared: raw.sharedKeys, set1: raw.set1Keys, set2: raw.set2Keys,
+    shared: raw.sharedKeys, set1: raw.set1Keys, set2: raw.set2Keys, set3: raw.set3Keys ?? [],
     attributeChoices: raw.attributeChoices, defaultAttribute: raw.defaultAttribute,
   }, data);
 }

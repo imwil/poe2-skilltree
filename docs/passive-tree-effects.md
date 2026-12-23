@@ -17,6 +17,29 @@ Sacred Unity requires Vivid Stampede, Wild Protector and Primal Bounty. Locked
 ascendancy nodes use the same visibility, search and allocation gates as locked
 main-tree nodes. Overlay registrations are removed when switching ascendancy.
 
+## Manifold Master and Weapon Masteries
+
+1.0.0's Duelist1 notable "Manifold Master" (50042,
+`AscendancyDuelist1ThreeWeaponSetsNode_`) reads "Gain an additional Weapon Set /
+Select 1 free Weapon Mastery for each Weapon Set" and converts 6 passive points
+into weapon-set points. It connects out to seven Weapon Mastery nodes, each
+flagged `isFree`, `hideConnection` and `ascendancyId: Duelist1` in the export.
+Normalization derives `weaponMasteryAnchorKey` and `weaponMasteryKeys` from the
+table ID; exports without the node (all 0.5.x) leave both empty and the mechanic
+stays inert.
+
+Weapon Masteries are allocated per weapon set — never in Main, at most one per
+set, and Set 3 holds masteries only (one free mastery per weapon set). Choosing
+a second mastery in a set replaces the first; removing Manifold Master cascades
+every mastery out. The free masteries never count toward the passive or
+specialization budgets, and their `hideConnection` edges keep the renderer free
+of a Set 3 edge colour. See [weapon-set support](weapon-set-support.md) for the
+full allocation rules.
+
+The mechanic was verified against the bundled 1.0.0 export (node 50042 and its
+seven `out` targets) and community references carrying the same per-set wording
+(exiledb, PoE2 wiki, mobalytics) on 2026-12-23.
+
 ## Entwined Realities and radius previews
 
 PoE 2 radius sizes are Small 1000, Medium 1150 and Large 1300, multiplied by

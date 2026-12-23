@@ -1,5 +1,6 @@
 import type { TreeData } from '../data/types';
 import { countBudgets, effectiveBudgetCaps, ASCENDANCY_CAP } from '../state/budgets';
+import { isAllocated } from '../state/allocation';
 import { useStore } from '../state/store';
 import BudgetChip from './BudgetChip';
 
@@ -13,6 +14,15 @@ export default function WeaponSetControls({ data }: Readonly<{ data: TreeData }>
   const setEnabled = useStore((s) => s.setWeaponSetsEnabled);
   const counts = countBudgets(allocation, ascendancyId, data);
   const caps = effectiveBudgetCaps(allocation, ascendancyId, data);
+  // Weapon Set 3 exists only while Manifold Master is allocated, and holds
+  // Weapon Masteries only — one free Mastery per weapon set.
+  const thirdSet = data.weaponMasteryAnchorKey !== null && isAllocated(allocation, data.weaponMasteryAnchorKey);
+  const masteryIn = (bucket: 'set1' | 'set2' | 'set3'): string => {
+    for (const key of allocation[bucket]) {
+      if (data.weaponMasteryKeys.has(key)) return data.nodes[key]?.name ?? key;
+    }
+    return '—';
+  };
   return (
     <section className="toolbar-points" aria-label="Weapon specialization and points">
       <div className="toolbar-weapon-sets">
@@ -23,15 +33,21 @@ export default function WeaponSetControls({ data }: Readonly<{ data: TreeData }>
         {enabled && <fieldset className="toolbar-editing">
           <legend>Editing</legend>
           <div className="toolbar-segments">
-            {([['shared', 'Main'], ['set1', 'Set 1'], ['set2', 'Set 2']] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>{label}</button>
+            {([['shared', 'Main'], ['set1', 'Set 1'], ['set2', 'Set 2'], ['set3', 'Set 3']] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={mode === value} disabled={value === 'set3' && !thirdSet}
+                title={value === 'set3' && !thirdSet ? 'Requires Manifold Master' : undefined}
+                onClick={() => setMode(value)}>{label}</button>
             ))}
           </div>
         </fieldset>}
       </div>
-      {!enabled && (counts.set1 > 0 || counts.set2 > 0) &&
+      {thirdSet && <p className="toolbar-hint">
+        Weapon Masteries — Set 1: {masteryIn('set1')} · Set 2: {masteryIn('set2')} · Set 3: {masteryIn('set3')}.
+        Choose one free Mastery per set while editing that set; picking another replaces it.
+      </p>}
+      {!enabled && (counts.set1 > 0 || counts.set2 > 0 || allocation.set3.size > 0) &&
         <p className="toolbar-hint">Set allocations retained. Enable Weapon Sets to edit them.</p>}
-      {enabled || counts.set1 > 0 || counts.set2 > 0 ? <>
+      {enabled || counts.set1 > 0 || counts.set2 > 0 || allocation.set3.size > 0 ? <>
         <div className="toolbar-active-totals" aria-label="Active passive totals">
           <BudgetChip kind="passive" label="Set 1 passives" count={counts.activeIn1} cap={caps.passive}
             note={`${caps.passive - counts.activeIn1} remaining`} emphasized={mode === 'set1'} />

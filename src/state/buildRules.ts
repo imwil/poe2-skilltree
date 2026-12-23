@@ -1,24 +1,54 @@
 import type { TreeData } from '../data/types';
 import { frontierKeysFor, isPassivePlaceholder } from '../data/normalize';
 import { hubOfOption, resolveCascade } from '../interaction/pathing';
-import { addKeysToBucket, allAllocated, buildAllocation, isAllocated, pruneAllocation, type Allocation } from './allocation';
+import { addKeysToBucket, allAllocated, buildAllocation, exclusiveFor, isAllocated, pruneAllocation, type Allocation } from './allocation';
 
 /** Older serializers accepted ascendancy skills in a set bucket. Their
- * ascendancy connection is independent of that set, so safely restore shared. */
+ * ascendancy connection is independent of that set, so safely restore shared.
+ * Weapon Masteries are the exception: the game assigns them per weapon set. */
 export function shareAscendancyAllocation(allocation: Allocation, data: TreeData): Allocation {
-  const keys = [...allocation.set1, ...allocation.set2].filter((key) => data.nodes[key]?.ascendancyId);
+  const keys = [...allocation.set1, ...allocation.set2].filter((key) =>
+    data.nodes[key]?.ascendancyId && !data.weaponMasteryKeys.has(key));
   return keys.length ? addKeysToBucket(allocation, keys, 'shared') : allocation;
 }
 
 /** Structural validity shared by edits and imports. Reject exclusive special
- * nodes rather than moving them: their connecting path may exist only in a set. */
+ * nodes rather than moving them: their connecting path may exist only in a set.
+ * Weapon Masteries are exempt — Manifold Master assigns them per weapon set. */
 export function exclusiveAllocationError(allocation: Allocation, data: TreeData): string | null {
-  for (const key of [...allocation.set1, ...allocation.set2]) {
+  for (const key of [...allocation.set1, ...allocation.set2, ...allocation.set3]) {
+    if (data.weaponMasteryKeys.has(key)) continue;
     const node = data.nodes[key];
     if (node?.isKeystone || node?.isJewelSocket || node?.ascendancyId) {
       return 'Keystones, jewel sockets, and ascendancy skills must be allocated in Main.';
     }
   }
+  return null;
+}
+
+/** Weapon Mastery rules shared by edits and imports (see
+ * docs/weapon-set-support.md): Masteries never sit in Main, each weapon set
+ * holds at most one (Set 3 holds Masteries only), and any Mastery requires
+ * Manifold Master. Edits resolve a second Mastery by replacing the first in
+ * the same bucket; imports reject the conflict instead. */
+export function weaponMasteryAllocationError(allocation: Allocation, data: TreeData): string | null {
+  if (data.weaponMasteryKeys.size === 0) return null;
+  for (const key of allocation.shared) {
+    if (data.weaponMasteryKeys.has(key))
+      return 'Weapon Masteries are allocated per weapon set. Switch Editing to a weapon set.';
+  }
+  let anyMastery = false;
+  for (const set of [1, 2, 3] as const) {
+    let count = 0;
+    for (const key of exclusiveFor(allocation, set)) {
+      if (data.weaponMasteryKeys.has(key)) count++;
+      else if (set === 3) return 'Weapon Set 3 can hold Weapon Masteries only.';
+    }
+    if (count > 1) return 'Only one Weapon Mastery per weapon set.';
+    if (count > 0) anyMastery = true;
+  }
+  if (anyMastery && !isAllocated(allocation, data.weaponMasteryAnchorKey ?? ''))
+    return 'Weapon Masteries require Manifold Master.';
   return null;
 }
 
@@ -46,15 +76,15 @@ export function revalidateAllocation(
       !node.isMastery && !node.isBlighted && !isPassivePlaceholder(node) &&
       (!node.ascendancyId || node.ascendancyId === ascendancyId);
   });
-  let current = buildAllocation(keep(allocation.shared), keep(allocation.set1), keep(allocation.set2));
+  let current = buildAllocation(keep(allocation.shared), keep(allocation.set1), keep(allocation.set2), keep(allocation.set3));
   const roots = className ? frontierKeysFor(data, className, ascendancyId) : null;
   for (;;) {
     const pruned = pruneAllocation(current, ascendancyId, data);
     const next = roots ? resolveCascade(data, pruned, roots, ascendancyId) : pruned;
     if (next.shared.size === current.shared.size && next.set1.size === current.set1.size &&
-      next.set2.size === current.set2.size) {
+      next.set2.size === current.set2.size && next.set3.size === current.set3.size) {
       return next.shared.size === allocation.shared.size && next.set1.size === allocation.set1.size &&
-        next.set2.size === allocation.set2.size ? allocation : next;
+        next.set2.size === allocation.set2.size && next.set3.size === allocation.set3.size ? allocation : next;
     }
     current = next;
   }

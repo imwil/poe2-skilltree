@@ -1,7 +1,7 @@
 import type { TreeData } from '../data/types';
 import { allocationBudgetError } from './budgets';
 import type { BuildSnapshot } from './store';
-import { exclusiveAllocationError, shareAscendancyAllocation } from './buildRules';
+import { exclusiveAllocationError, shareAscendancyAllocation, weaponMasteryAllocationError } from './buildRules';
 import { buildAllocation, pruneAllocation } from './allocation';
 import { encodeShareHash } from './shareHash';
 import { attributeNode, attributeRecommendation, reconcileAttributeChoices } from './attributes';
@@ -9,13 +9,14 @@ import { attributeNode, attributeRecommendation, reconcileAttributeChoices } fro
 /** GGG Build Planner v1 (experimental), passive-tree subset.
  * https://www.pathofexile.com/developer/docs/game#buildplanner
  * Shared passives use the documented string shorthand; exclusive passives
- * carry weapon_set 1 or 2. Numeric export keys are NOT PassiveSkills IDs. */
+ * carry weapon_set 1, 2 or 3 (Weapon Set 3 exists with Manifold Master and
+ * holds Weapon Masteries). Numeric export keys are NOT PassiveSkills IDs. */
 export interface GggBuild {
   name: string;
   description: string;
   link: string;
   ascendancy?: string;
-  passives: Array<string | { id: string; weapon_set?: 1 | 2; additional_text?: string }>;
+  passives: Array<string | { id: string; weapon_set?: 1 | 2 | 3; additional_text?: string }>;
 }
 
 export function gggBuildFilename(name: string, version: string): string {
@@ -39,15 +40,16 @@ export function createGggBuild(
     throw new Error('Select an ascendancy that belongs to your class before exporting.');
   }
 
-  const allocation = shareAscendancyAllocation(buildAllocation(snapshot.shared, snapshot.set1, snapshot.set2), data);
+  const allocation = shareAscendancyAllocation(buildAllocation(snapshot.shared, snapshot.set1, snapshot.set2, snapshot.set3), data);
   if (pruneAllocation(allocation, snapshot.ascendancyId, data) !== allocation) {
     throw new Error('Some allocated passives are locked. Update your tree before exporting.');
   }
-  const invalid = exclusiveAllocationError(allocation, data) ?? allocationBudgetError(allocation, snapshot.ascendancyId, data)?.message;
+  const invalid = exclusiveAllocationError(allocation, data) ?? weaponMasteryAllocationError(allocation, data) ??
+    allocationBudgetError(allocation, snapshot.ascendancyId, data)?.message;
   if (invalid) throw new Error(invalid);
   const passives: GggBuild['passives'] = [];
   const choices = reconcileAttributeChoices(snapshot.attributeChoices ?? {}, allocation, data, snapshot.ascendancyId);
-  for (const [bucket, weaponSet] of [[allocation.shared, 0], [allocation.set1, 1], [allocation.set2, 2]] as const) {
+  for (const [bucket, weaponSet] of [[allocation.shared, 0], [allocation.set1, 1], [allocation.set2, 2], [allocation.set3, 3]] as const) {
     for (const key of [...bucket].sort((a, b) => Number(a) - Number(b))) {
       const node = data.nodes[key];
       if (!node) throw new Error('Some allocated passives are unavailable in this tree version.');
@@ -58,9 +60,11 @@ export function createGggBuild(
         throw new Error('Some passives belong to another ascendancy. Update your tree before exporting.');
       }
       // Ascendancy passives are always shared, including legacy snapshots.
+      // Weapon Masteries are the exception: the game assigns them per weapon
+      // set, so export them with that set's weapon_set value.
       const choice = choices[key];
       const additionalText = choice ? `${attributeRecommendation(attributeNode(node, choice, data))} is recommended` : null;
-      const set = weaponSet === 0 || node.ascendancyId ? null : weaponSet;
+      const set = weaponSet === 0 ? null : weaponSet;
       passives.push(additionalText || set ? {
         id: node.id, ...(set ? { weapon_set: set } : {}), ...(additionalText ? { additional_text: additionalText } : {}),
       } : node.id);
@@ -72,6 +76,7 @@ export function createGggBuild(
   url.hash = encodeShareHash({
     version: snapshot.version, className: snapshot.className, ascendancyId: snapshot.ascendancyId,
     sharedKeys: [...allocation.shared], set1Keys: [...allocation.set1], set2Keys: [...allocation.set2],
+    set3Keys: [...allocation.set3],
     attributeChoices: choices, defaultAttribute: snapshot.defaultAttribute,
   });
   return {

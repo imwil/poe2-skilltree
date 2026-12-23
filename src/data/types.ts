@@ -182,4 +182,12 @@ export interface TreeData extends Omit<RawTreeData, 'edges'> {
    *  other gates require combinations of allocated passives.
    *  Iterated on every allocation change to recompute hidden/blocked sets. */
   constrainedNodeKeys: Set<string>;
+  /** Key of the notable granting an additional weapon set plus one free
+   *  Weapon Mastery per set (1.0.0 Duelist1 "Manifold Master"), or null in
+   *  exports without such a node. */
+  weaponMasteryAnchorKey: string | null;
+  /** Keys of the free Weapon Mastery nodes connected to
+   *  {@link weaponMasteryAnchorKey}. At most one per weapon set, and never in
+   *  Main — see docs/weapon-set-support.md. */
+  weaponMasteryKeys: Set<string>;
 }

@@ -1,6 +1,6 @@
 import { allocationBudgetError } from './budgets';
 import { useStore, type BuildSnapshot } from './store';
-import { exclusiveAllocationError, multipleChoiceAllocationError, revalidateAllocation, shareAscendancyAllocation } from './buildRules';
+import { exclusiveAllocationError, multipleChoiceAllocationError, revalidateAllocation, shareAscendancyAllocation, weaponMasteryAllocationError } from './buildRules';
 import { useBuildLibrary, persistLibrarySnapshot } from './buildLibrary';
 import { LIBRARY_KEY, parseLibrary, parseSnapshot, selectedSnapshot } from './buildStorage';
 import type { TreeData } from '../data/types';
@@ -42,6 +42,7 @@ export function readSnapshot(version: string): BuildSnapshot | null {
     shared: [...s.allocation.shared],
     set1: [...s.allocation.set1],
     set2: [...s.allocation.set2],
+    ...(s.allocation.set3.size ? { set3: [...s.allocation.set3] } : {}),
     ...(Object.keys(s.attributeChoices).length ? { attributeChoices: s.attributeChoices } : {}),
     ...(s.defaultAttribute ? { defaultAttribute: s.defaultAttribute } : {}),
   };
@@ -67,13 +68,15 @@ export function reconcileSnapshot(snap: BuildSnapshot, data: TreeData): Omit<Bui
     snap.shared.filter(exists),
     snap.set1.filter(exists),
     snap.set2.filter(exists),
+    (snap.set3 ?? []).filter(exists),
   ), data);
   if (exclusiveAllocationError(normalized, data)) return null;
   // Removing unavailable nodes can orphan branches or their unlock gates.
   // Use the same fixed-point cascade as edits, preserving legal radius roots.
   const alloc = revalidateAllocation(normalized, data, snap.className, ascendancyId);
   const choices = reconcileAttributeChoices(parseAttributeChoices(snap.attributeChoices), alloc, data, ascendancyId);
-  if (multipleChoiceAllocationError(alloc, data) || allocationBudgetError(alloc, ascendancyId, data)) return null;
+  if (multipleChoiceAllocationError(alloc, data) || weaponMasteryAllocationError(alloc, data) ||
+    allocationBudgetError(alloc, ascendancyId, data)) return null;
   const defaultAttribute = attributeOptions(data, alloc, ascendancyId).find((option) => option.choice === snap.defaultAttribute)?.choice;
   return {
     className: snap.className,
@@ -81,6 +84,7 @@ export function reconcileSnapshot(snap: BuildSnapshot, data: TreeData): Omit<Bui
     shared: [...alloc.shared],
     set1: [...alloc.set1],
     set2: [...alloc.set2],
+    ...(alloc.set3.size ? { set3: [...alloc.set3] } : {}),
     ...(Object.keys(choices).length ? { attributeChoices: choices } : {}),
     ...(defaultAttribute ? { defaultAttribute } : {}),
   };

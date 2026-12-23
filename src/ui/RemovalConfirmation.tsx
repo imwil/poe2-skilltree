@@ -12,15 +12,23 @@ export default function RemovalConfirmation() {
   useEffect(() => { if (pending && !inline) button.current?.focus(); }, [pending, inline]);
   if (!pending || inline) return null;
   const { proposal, data, source } = pending;
-  const groups = (['shared', 'set1', 'set2'] as const).flatMap((mode) => {
+  // Weapon Masteries replace like multiple-choice options, but the wording
+  // and bucket naming differ — name the Mastery and the set it lives in.
+  const mastery = data.weaponMasteryKeys.has(pending.key);
+  const groups = (['shared', 'set1', 'set2', 'set3'] as const).flatMap((mode) => {
     const count = proposal.removed.filter((key) => source[mode].has(key)).length;
     return count ? [`${modeName[mode]}: ${count}`] : [];
   });
   const impact = removalImpact(source, proposal.next, data, pending.ascendancyId);
+  const removed = `${proposal.removed.length} node${proposal.removed.length === 1 ? '' : 's'}`;
   return <section style={nodePanelTheme} className="removal-confirmation" role="dialog" aria-labelledby="removal-title" aria-describedby="removal-description">
-    <h2 id="removal-title">{proposal.added.length ? `Replace option and remove ${proposal.removed.length} nodes?` : `Remove ${proposal.removed.length} nodes?`}</h2>
+    <h2 id="removal-title">{proposal.added.length ? `${mastery ? 'Replace Weapon Mastery' : 'Replace option'} and remove ${removed}?` : `Remove ${removed}?`}</h2>
     <div id="removal-description">
-      <p>{proposal.added.length ? `Selecting ${data.nodes[pending.key]?.name ?? 'this option'} replaces its current option and dependent branches.` : `Removing ${data.nodes[pending.key]?.name ?? 'this node'} also removes dependent branches.`}</p>
+      <p>{proposal.added.length
+        ? mastery
+          ? `Selecting ${data.nodes[pending.key]?.name ?? 'this Mastery'} replaces the Weapon Mastery allocated in ${modeName[pending.mode]}.`
+          : `Selecting ${data.nodes[pending.key]?.name ?? 'this option'} replaces its current option and dependent branches.`
+        : `Removing ${data.nodes[pending.key]?.name ?? 'this node'} also removes dependent branches.`}</p>
       {groups.length > 1 && <p>{groups.join(' · ')}</p>}
       <p>{impact}</p>
     </div>

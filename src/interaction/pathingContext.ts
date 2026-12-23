@@ -45,7 +45,10 @@ export function buildPathingContext(
     for (const k of extra) out.add(k);
     if (exclusive) {
       for (const [key, node] of Object.entries(data.nodes)) {
-        const requiresMain = node.isKeystone || node.isJewelSocket || (node.ascendancyId && !node.isAscendancyStart);
+        // Weapon Masteries are ascendancy-gated but assigned per weapon set,
+        // so they stay routable in set modes (see docs/weapon-set-support.md).
+        const requiresMain = node.isKeystone || node.isJewelSocket ||
+          (node.ascendancyId && !node.isAscendancyStart && !data.weaponMasteryKeys.has(key));
         if (requiresMain && !allocation.shared.has(key)) out.add(key);
       }
     }
@@ -61,11 +64,13 @@ export function buildPathingContext(
       shared: frontier('shared'),
       set1: frontier('set1'),
       set2: frontier('set2'),
+      set3: frontier('set3'),
     },
     blockedByMode: {
       shared: withBlocked(blockedForMode(allocation, 'shared')),
       set1: withBlocked(blockedForMode(allocation, 'set1'), true),
       set2: withBlocked(blockedForMode(allocation, 'set2'), true),
+      set3: withBlocked(blockedForMode(allocation, 'set3'), true),
     },
     hiddenKeys,
     entwinedKeys: computeEntwinedAllocatableKeys(data, allocation.shared, ascendancyId, hiddenKeys),

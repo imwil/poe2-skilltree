@@ -118,6 +118,22 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     if (anyValid) playableClassIndices.push(i);
   });
 
+  // Manifold Master (1.0.0 Duelist1 notable) grants an additional weapon set
+  // and lets the player pick one free Weapon Mastery per set from the nodes it
+  // connects out to. Keyed by table ID, like the other special cases; exports
+  // without the node leave both fields empty.
+  let weaponMasteryAnchorKey: string | null = null;
+  const weaponMasteryKeys = new Set<string>();
+  for (const [key, node] of Object.entries(nodes)) {
+    if (node.id !== 'AscendancyDuelist1ThreeWeaponSetsNode_') continue;
+    weaponMasteryAnchorKey = key;
+    for (const outKey of node.out ?? []) {
+      const target = String(outKey);
+      if (nodes[target]) weaponMasteryKeys.add(target);
+    }
+    break;
+  }
+
   if (import.meta.env.DEV && import.meta.env.VITE_TREE_DIAGNOSTICS === 'true') {
     runExportDiagnostics(raw, edges, startNodeByClassIndex);
   }
@@ -131,6 +147,8 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     playableClassIndices,
     playableAscendancyIds,
     constrainedNodeKeys,
+    weaponMasteryAnchorKey,
+    weaponMasteryKeys,
   };
 }
 

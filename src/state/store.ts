@@ -4,7 +4,7 @@ import type { TreeData } from '../data/types';
 import type { AtlasBundle } from '../render/atlas';
 import { attributeOptions, choicesForAllocation, isAttributeChoice, parseAttributeChoices, reconcileAttributeChoices,
   type AttributeChoice, type AttributeChoices } from './attributes';
-import { exclusiveAllocationError, multipleChoiceAllocationError, revalidateAllocation, shareAscendancyAllocation } from './buildRules';
+import { exclusiveAllocationError, multipleChoiceAllocationError, revalidateAllocation, shareAscendancyAllocation, weaponMasteryAllocationError } from './buildRules';
 import { allocationBudgetError } from './budgets';
 import { allAllocated, isAllocated, buildAllocation } from './allocation';
 import { createAttributeState, type AttributeState } from './attributeState';
@@ -52,6 +52,9 @@ export interface BuildSnapshot {
   set1: string[];
   /** Weapon Set 2 branch allocations. */
   set2: string[];
+  /** Weapon Set 3 branch allocations — Weapon Masteries only, present once
+   *  Manifold Master (1.0.0 Duelist1) is allocated. Absent in older saves. */
+  set3?: string[];
   attributeChoices?: AttributeChoices;
   defaultAttribute?: AttributeChoice;
 }
@@ -101,6 +104,7 @@ export interface AppState extends AttributeState, NodeActionState {
   ascendancyRejectionTick: number;
   weaponSet1RejectionTick: number;
   weaponSet2RejectionTick: number;
+  weaponSet3RejectionTick: number;
 
   /** Popover visibility for the reset-confirm prompt. In the store (not local
    *  to ResetButton) so the `R` hotkey can open it and a second `R` can confirm. */
@@ -201,6 +205,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   ascendancyRejectionTick: 0,
   weaponSet1RejectionTick: 0,
   weaponSet2RejectionTick: 0,
+  weaponSet3RejectionTick: 0,
   resetConfirmOpen: false,
   searchQuery: '',
   searchResetToken: 0,
@@ -295,7 +300,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   commitAllocation: (next, suppliedData) => set((s) => {
     const data = suppliedData ?? (s.status.kind === 'ready' ? s.status.data : null);
     if (data) {
-      const invalid = exclusiveAllocationError(next, data);
+      const invalid = exclusiveAllocationError(next, data) ?? weaponMasteryAllocationError(next, data);
       if (invalid) return { validationMessage: invalid };
       next = revalidateAllocation(next, data, s.className, s.ascendancyId);
       const choiceError = multipleChoiceAllocationError(next, data);
@@ -316,7 +321,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
   tryAllocate: (next, data) => {
     const s = get();
-    const invalid = exclusiveAllocationError(next, data);
+    const invalid = exclusiveAllocationError(next, data) ?? weaponMasteryAllocationError(next, data);
     if (invalid) { set({ validationMessage: invalid }); return false; }
     const pruned = revalidateAllocation(next, data, s.className, s.ascendancyId);
     const choiceError = multipleChoiceAllocationError(pruned, data);
@@ -407,7 +412,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
   }),
 
   loadSnapshot: (snap) => set((s) => {
-    let allocation = buildAllocation(snap.shared, snap.set1, snap.set2);
+    let allocation = buildAllocation(snap.shared, snap.set1, snap.set2, snap.set3);
     if (s.status.kind === 'ready') {
       const data = s.status.data;
       const cls = data.classes.find((entry, index) => entry.name === snap.className && data.playableClassIndices.includes(index));
@@ -418,7 +423,8 @@ export const useStore = create<AppState>()((set, get, api) => ({
       const exclusive = exclusiveAllocationError(allocation, data);
       if (exclusive) return { validationMessage: exclusive };
       allocation = revalidateAllocation(allocation, data, snap.className, snap.ascendancyId);
-      const invalid = multipleChoiceAllocationError(allocation, data) ?? allocationBudgetError(allocation, snap.ascendancyId, data)?.message;
+      const invalid = multipleChoiceAllocationError(allocation, data) ?? weaponMasteryAllocationError(allocation, data) ??
+        allocationBudgetError(allocation, snap.ascendancyId, data)?.message;
       if (invalid) return { validationMessage: invalid };
     }
     return {
@@ -436,7 +442,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
       attributeEditor: null,
       allocation,
       // Reveal the sets UI only when the loaded build actually uses sets.
-      weaponSetsEnabled: allocation.set1.size > 0 || allocation.set2.size > 0,
+      weaponSetsEnabled: allocation.set1.size > 0 || allocation.set2.size > 0 || allocation.set3.size > 0,
       past: [], future: [], previewPath: null,
     };
   }),

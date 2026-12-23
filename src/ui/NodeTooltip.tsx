@@ -44,9 +44,11 @@ export default function NodeTooltip() {
   if (!original?.name) return null;
   const node = passiveTooltipNode(attributeNode(original, choices[hovered.nodeKey], data), data, allocation, ascendancyId);
   // Ascendancy nodes aren't weapon-set-split — suppress the allocation-state
-  // block for them (always shared). Also suppress entirely when the sets UI is
-  // off, so new users never see weapon-set wording.
-  const bucket = (!showSets || node.ascendancyId || node.isBlighted) ? null : bucketOf(allocation, hovered.nodeKey);
+  // block for them (always shared). Weapon Masteries are the exception: the
+  // game assigns them per weapon set. Also suppress entirely when the sets UI
+  // is off, so new users never see weapon-set wording.
+  const bucket = (!showSets || (node.ascendancyId && !data.weaponMasteryKeys.has(hovered.nodeKey)) || node.isBlighted)
+    ? null : bucketOf(allocation, hovered.nodeKey);
   const refund = proposal && typeof proposal !== 'string' && !proposal.error && proposal.path.length === 0 && proposal.removed.length > 0
     ? pathCost(proposal.next, allocation, data, ascendancyId) : null;
 
@@ -122,6 +124,10 @@ const ALLOCATION_STATE_LINES: Record<AllocationMode, ReadonlyArray<{ label: stri
     { label: 'Allocated', value: 'Weapon Set 2 only' },
     { label: 'Active in', value: 'Weapon Set 2' },
     { label: 'Inactive in', value: 'Weapon Set 1' },
+  ],
+  set3: [
+    { label: 'Allocated', value: 'Weapon Set 3 only' },
+    { label: 'Active in', value: 'Weapon Set 3 (Manifold Master)' },
   ],
 };
 

@@ -347,16 +347,18 @@ export function applyPathAllocation(
   const mainKeys: string[] = [];
   const newKeys = [...path, ...autoOptions];
   // Set paths can use existing shared skills as their frontier, but can only
-  // add nodes that belong in the active weapon set.
+  // add nodes that belong in the active weapon set. Weapon Masteries are the
+  // exception: ascendancy-gated, but assigned to the set being edited.
   if (mode !== 'shared' && newKeys.some((key) => {
     const node = data.nodes[key];
-    return node?.isKeystone || node?.isJewelSocket || (node?.ascendancyId && !node.isAscendancyStart);
+    return (node?.isKeystone || node?.isJewelSocket || (node?.ascendancyId && !node.isAscendancyStart)) &&
+      !data.weaponMasteryKeys.has(key);
   })) return allocation;
   for (const key of newKeys) {
     const node = data.nodes[key];
     if (!node) continue;
     if (node.isAscendancyStart) continue;     // implicit, never stored
-    if (node.ascendancyId) ascKeys.push(key); // ascendancy → always shared
+    if (node.ascendancyId && !data.weaponMasteryKeys.has(key)) ascKeys.push(key); // ascendancy → always shared
     else mainKeys.push(key);
   }
   let next = addKeysToBucket(allocation, ascKeys, 'shared');
@@ -456,14 +458,19 @@ export function resolveCascade(
     allocation.set2,
     pruneTreeToReachable(data, union(sharedSurvive, allocation.set2), frontierKeys, ascendancyId, hiddenKeys),
   );
+  const set3Survive = intersect(
+    allocation.set3,
+    pruneTreeToReachable(data, union(sharedSurvive, allocation.set3), frontierKeys, ascendancyId, hiddenKeys),
+  );
   if (
     sharedSurvive.size === allocation.shared.size &&
     set1Survive.size === allocation.set1.size &&
-    set2Survive.size === allocation.set2.size
+    set2Survive.size === allocation.set2.size &&
+    set3Survive.size === allocation.set3.size
   ) {
     return allocation;
   }
-  return { shared: sharedSurvive, set1: set1Survive, set2: set2Survive };
+  return { shared: sharedSurvive, set1: set1Survive, set2: set2Survive, set3: set3Survive };
 }
 
 /** `a ∩ b` as a new Set. */

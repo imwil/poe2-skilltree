@@ -26,10 +26,14 @@ export interface BudgetCounts {
   set1: number;
   /** Weapon Set 2-only nodes (weapon-set 2 specialization used). */
   set2: number;
+  /** Weapon Set 3-only nodes (Weapon Masteries are free, so always 0). */
+  set3: number;
   /** Passive points active in Weapon Set 1 (`shared + set1`). */
   activeIn1: number;
   /** Passive points active in Weapon Set 2 (`shared + set2`). */
   activeIn2: number;
+  /** Passive points active in Weapon Set 3 (`shared + set3`). */
+  activeIn3: number;
   /** Ascendancy nodes matching the selected ascendancy. */
   ascendancy: number;
 }
@@ -42,6 +46,7 @@ export function countBudgets(
   let shared = 0;
   let set1 = 0;
   let set2 = 0;
+  let set3 = 0;
   let ascendancy = 0;
 
   const classify = (key: string, bucket: AllocationMode): void => {
@@ -62,14 +67,20 @@ export function countBudgets(
     }
     if (bucket === 'shared') shared++;
     else if (bucket === 'set1') set1++;
-    else set2++;
+    else if (bucket === 'set2') set2++;
+    else set3++;
   };
 
   for (const key of allocation.shared) classify(key, 'shared');
   for (const key of allocation.set1) classify(key, 'set1');
   for (const key of allocation.set2) classify(key, 'set2');
+  for (const key of allocation.set3) classify(key, 'set3');
 
-  return { shared, set1, set2, activeIn1: shared + set1, activeIn2: shared + set2, ascendancy };
+  return {
+    shared, set1, set2, set3,
+    activeIn1: shared + set1, activeIn2: shared + set2, activeIn3: shared + set3,
+    ascendancy,
+  };
 }
 
 export function effectiveBudgetCaps(allocation: Allocation, ascendancyId: string | null, data: TreeData) {
@@ -77,15 +88,23 @@ export function effectiveBudgetCaps(allocation: Allocation, ascendancyId: string
   return { passive: PASSIVE_CAP + bonus.passive, weaponSet: WEAPON_SET_CAP + bonus.weaponSet };
 }
 
+/** Rejection-tick field per weapon set, kept as literal keys so callers can
+ *  index AppState with the returned tick. */
+const SET_REJECTION_TICK = {
+  1: 'weaponSet1RejectionTick',
+  2: 'weaponSet2RejectionTick',
+  3: 'weaponSet3RejectionTick',
+} as const;
+
 export function allocationBudgetError(allocation: Allocation, ascendancyId: string | null, data: TreeData) {
   const counts = countBudgets(allocation, ascendancyId, data);
   const caps = effectiveBudgetCaps(allocation, ascendancyId, data);
   if (counts.ascendancy > ASCENDANCY_CAP) return { tick: 'ascendancyRejectionTick', message: 'Ascendancy point limit exceeded (8).' } as const;
-  for (const set of [1, 2] as const) {
-    if (counts[set === 1 ? 'activeIn1' : 'activeIn2'] > caps.passive)
+  for (const set of [1, 2, 3] as const) {
+    if (counts[set === 1 ? 'activeIn1' : set === 2 ? 'activeIn2' : 'activeIn3'] > caps.passive)
       return { tick: 'passiveRejectionTick', message: 'Weapon Set ' + set + ' would exceed the passive point limit (' + caps.passive + '). Refund passive points first.' } as const;
-    if (counts[set === 1 ? 'set1' : 'set2'] > caps.weaponSet)
-      return { tick: set === 1 ? 'weaponSet1RejectionTick' : 'weaponSet2RejectionTick', message: 'Weapon Set ' + set + ' would exceed the weapon set point limit (' + caps.weaponSet + '). Refund weapon set points first.' } as const;
+    if (counts[set === 1 ? 'set1' : set === 2 ? 'set2' : 'set3'] > caps.weaponSet)
+      return { tick: SET_REJECTION_TICK[set], message: 'Weapon Set ' + set + ' would exceed the weapon set point limit (' + caps.weaponSet + '). Refund weapon set points first.' } as const;
   }
   return null;
 }

@@ -133,6 +133,20 @@ it('shows the touch cue only for a valid pending preview', () => {
   expect(renderToStaticMarkup(<NodeTooltip />)).not.toContain('Tap again');
 });
 
+it('shows the Set 3 allocation state for a Weapon Mastery despite its ascendancy gate', () => {
+  const tree = makeTree({
+    '10': { out: ['11', '20'] },
+    '20': { id: 'AscendancyDuelist1ThreeWeaponSetsNode_', ascendancyId: 'Witch1', in: ['10'], out: ['21'] },
+    '21': { name: 'Weapon Mastery: Test', isFree: true, ascendancyId: 'Witch1', in: ['20'] },
+  });
+  useStore.setState({ status: { kind: 'ready', version: 'test', data: tree, atlases: {} as never },
+    weaponSetsEnabled: true, allocation: buildAllocation(['20'], [], [], ['21']) });
+  useStore.getState().setHoverState({ nodeKey: '21', clientX: 10, clientY: 10, inputType: 'mouse' }, []);
+  const html = renderToStaticMarkup(<NodeTooltip />);
+  expect(html).toContain('Weapon Set 3 only');
+  expect(html).toContain('Weapon Set 3 (Manifold Master)');
+});
+
 it('omits zero-value and single-tree cascade breakdowns', () => {
   useStore.setState({ allocation: buildAllocation(['2', '3', '4'], [], []) });
   useStore.getState().requestRemoval('3', data);

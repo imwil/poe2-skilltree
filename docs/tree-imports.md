@@ -74,6 +74,16 @@ are legitimate game changes, not adapter bugs:
 - **Weapon Master** (8272, `weaponPassivePointsGranted: 100`) is unchanged, but the
   shortest Mercenary path to Bond of the Ape (712) is now 20 nodes (was 25), so the
   >24-specialization regression needs a farther target.
+- **Manifold Master (50042, Duelist1) grants an additional weapon set.** The
+  notable (`AscendancyDuelist1ThreeWeaponSetsNode_`) reads "Gain an additional
+  Weapon Set / Select 1 free Weapon Mastery for each Weapon Set" and converts 6
+  passive points into weapon-set points. It connects out to seven free Weapon
+  Mastery nodes (`isFree`, `hideConnection`, Duelist1). Normalization derives the
+  anchor and mastery keys from the table ID; Set 3 holds masteries only, one per
+  weapon set. The mechanic is absent from 0.5.x exports. See
+  [weapon-set support](weapon-set-support.md) and
+  [passive tree effects](passive-tree-effects.md); regressions live in
+  `tests/weapon-masteries.test.ts`.
 
 Implemented across every bundled version (the mechanic exists in 0.5.x too):
 **class/ascendancy display overrides**. Shared-start classes show different

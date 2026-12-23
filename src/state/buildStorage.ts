@@ -25,11 +25,13 @@ export function parseSnapshot(value: unknown): BuildSnapshot | null {
   if (typeof parsed.version !== 'string' || typeof parsed.className !== 'string') return null;
   if (!Array.isArray(parsed.shared) && !Array.isArray(parsed.allocated)) return null;
   const strings = (v: unknown): string[] => Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string') : [];
+  const set3 = strings(parsed.set3);
   return {
     version: parsed.version, className: parsed.className,
     ascendancyId: typeof parsed.ascendancyId === 'string' ? parsed.ascendancyId : null,
     shared: strings(Array.isArray(parsed.shared) ? parsed.shared : parsed.allocated),
     set1: strings(parsed.set1), set2: strings(parsed.set2),
+    ...(set3.length ? { set3 } : {}),
     ...(parsed.attributeChoices ? { attributeChoices: parseAttributeChoices(parsed.attributeChoices) } : {}),
     ...(isAttributeChoice(parsed.defaultAttribute) ? { defaultAttribute: parsed.defaultAttribute } : {}),
   };

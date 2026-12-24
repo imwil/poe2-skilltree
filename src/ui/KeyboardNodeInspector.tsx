@@ -26,7 +26,7 @@ export default function KeyboardNodeInspector({ nodeKey, data, children }: Reado
     return () => dialog?.close();
   }, []);
   const dismiss = () => { ref.current?.close(); useStore.getState().dismissInspection(); };
-  const displayed = displayNode(data, nodeKey, state.className, state.ascendancyId);
+  const displayed = displayNode(data, nodeKey, state.className, state.ascendancyId, state.variantChoices);
   return <dialog ref={ref} className="keyboard-node-inspector" style={nodePanelTheme}
     aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); dismiss(); }}
     onKeyDown={(e) => e.stopPropagation()}>

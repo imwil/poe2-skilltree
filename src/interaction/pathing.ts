@@ -139,7 +139,8 @@ function expandFrom(ctx: BfsContext, current: string): boolean {
  *      is the 200 main-tree nodes gated behind Druid Oracle's "The Unseen
  *      Path" (skill 5571). Without 5571 allocated, they're invisible in-game
  *      and BFS must not route through (or to) them. Variant effect gates
- *      (Lessons in War) resolve against the hub's recorded skill choice.
+ *      (Lessons in War) resolve against the hub's recorded skill choice; the
+ *      hub's warband placeholders join the set once the choice is recorded.
  *
  *  When an ascendancy is selected, that ascendancy's nodes are NOT blocked —
  *  but the main-tree BFS still won't normally reach them unless the data

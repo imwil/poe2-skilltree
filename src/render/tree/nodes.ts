@@ -1,4 +1,4 @@
-import type { TreeData, TreeNode } from '../../data/types';
+import type { TreeData, TreeNode, VariantChoices } from '../../data/types';
 import { getFrame } from '../atlas';
 import type { AtlasBundle } from '../atlas';
 import { Container, Rectangle, Graphics, Sprite } from 'pixi.js';
@@ -32,13 +32,14 @@ export function applyNodeStates(
   ascendancyId: string | null,
   choices: AttributeChoices = {},
   defaultChoice: AttributeChoice | null = null,
+  variantChoices: VariantChoices = {},
 ): void {
   const previewSet = previewPath ? new Set(previewPath) : null;
   for (const [key, wrap] of wraps) {
     const next = computeNodeState(key, allocated, previewSet);
     const original = data.nodes[key];
     if (!original) continue;
-    const node = attributeNode(spriteNode(data, atlases, key, className, ascendancyId, next),
+    const node = attributeNode(spriteNode(data, atlases, key, className, ascendancyId, next, variantChoices),
       choices[key] ?? (next === 'preview' ? defaultChoice ?? undefined : undefined), data);
     const visualKey = `${next}:${node.icon ?? ''}`;
     if (prevStates.get(key) === visualKey) continue;
@@ -59,9 +60,10 @@ function spriteNode(
   className: string | null,
   ascendancyId: string | null,
   state: NodeState,
+  variantChoices: VariantChoices,
 ): TreeNode {
   const base = data.nodes[key]!;
-  const displayed = displayNode(data, key, className, ascendancyId);
+  const displayed = displayNode(data, key, className, ascendancyId, variantChoices);
   if (!displayed || displayed === base) return base;
   const icon = spritesForNode(displayed, state).icon;
   if (!icon) return displayed;
@@ -147,7 +149,9 @@ export function drawOverlayNodes(
     attachNodeInteraction(wrap, entry.key, data, ctx);
     ctx.nodeWraps.set(entry.key, wrap);
     ctx.ascendancyNodeKeys.add(entry.key);
-    if (entry.node.unlockConstraint) ctx.constrainedWraps.add(entry.key);
+    // Warband placeholders join the constraint-visibility set: they hide
+    // (with their edges) once the hub's skill is chosen.
+    if (entry.node.unlockConstraint || data.variantPlaceholderKeys.has(entry.key)) ctx.constrainedWraps.add(entry.key);
     overlay.addChild(wrap);
   }
 }
@@ -172,7 +176,7 @@ export function drawNodes(
     wrap.position.set(node.x, node.y);
     attachNodeInteraction(wrap, key, data, ctx);
     ctx.nodeWraps.set(key, wrap);
-    if (node.unlockConstraint) ctx.constrainedWraps.add(key);
+    if (node.unlockConstraint || data.variantPlaceholderKeys.has(key)) ctx.constrainedWraps.add(key);
     layer.addChild(wrap);
     drawn++;
   }

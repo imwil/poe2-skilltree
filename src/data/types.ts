@@ -168,6 +168,9 @@ export interface SkillOverride {
   name: string;
   icon: string;
   stats: string[];
+  /** Lore lines shown with the override's display (1.0.0 variant-choice rows
+   *  carry the warband flavour; class pairs don't). */
+  flavourText?: string[];
   /** Node kind of the override row when the export carries it. Canvas icon
    *  frames are keyed by kind, so `displayNode` in src/data/classOverrides.ts
    *  prefers these over the base node's flags. */
@@ -225,4 +228,10 @@ export interface TreeData extends Omit<RawTreeData, 'edges'> {
   /** Variant effect id → the hub offering it. Constraint gates reference the
     *  effect id (not a node key); satisfaction is that hub's recorded choice. */
   variantEffectHubs: ReadonlyMap<number, string>;
+  /** Keys of the blank "Warband:" placeholder notables hanging off a choice
+   *  hub's out-edges (1.0.0: four under Lessons in War). They stand in for
+   *  the gated supports and hide — with their edges, search hits and
+   *  pathing — once the hub is allocated and its choice recorded. Derived
+   *  structurally in normalization, so stat wording can change safely. */
+  variantPlaceholderKeys: ReadonlySet<string>;
 }

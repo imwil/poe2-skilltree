@@ -1,4 +1,7 @@
-import type { SkillOverride, TreeData, TreeNode } from './types';
+import type { SkillOverride, TreeData, TreeNode, VariantChoices } from './types';
+
+/** Shared empty default so the optional choice parameter doesn't allocate. */
+const NO_CHOICES: VariantChoices = Object.freeze({});
 
 /**
  * Per-class and per-ascendancy display overrides from the GGG export.
@@ -68,21 +71,45 @@ export function overrideForNode(
 }
 
 /** `data.nodes[key]` with the selected class/ascendancy's display override
- *  applied: name, icon, stats and node kind. Position, links and allocation
- *  identity are untouched, so pathing, budgets and serialization keep using
- *  the base key. Returns the base node unchanged when no override applies. */
+ *  applied, then — for a variant-choice hub with a recorded choice — its
+ *  skill's display override on top. Position, links and allocation identity
+ *  are untouched, so pathing, budgets and serialization keep using the base
+ *  key. Returns the base node unchanged when no override applies. */
 export function displayNode(
   data: TreeData, key: string, className: string | null, ascendancyId: string | null,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): TreeNode | undefined {
   const node = data.nodes[key];
   if (!node) return undefined;
-  const override = overrideForNode(data, key, className, ascendancyId);
-  if (!override) return node;
+  let displayed = node;
+  const classOverride = overrideForNode(data, key, className, ascendancyId);
+  if (classOverride) displayed = withOverride(displayed, classOverride);
+  // A chosen variant hub swaps to its skill's `skillOverrides` row — 1.0.0
+  // Lessons in War: warband name, medallion icon, "Grants Skill" stat and
+  // flavour. The recorded choice wins over class pairs: it's the player's own
+  // state, and the two encodings never share a node in the bundled exports.
+  if (data.variantChoiceHubs.has(key)) {
+    const variant = variantOverrideForChoice(data, variantChoices[key]);
+    if (variant) displayed = withOverride(displayed, variant);
+  }
+  return displayed === node ? node : displayed;
+}
+
+/** The display override row for a variant hub's recorded choice: the export's
+ *  `skillOverrides` entry keyed by the variant effect id. Null when the export
+ *  carries no row for the effect (synthetic trees, inert hubs). */
+export function variantOverrideForChoice(data: TreeData, effectId: number | undefined): SkillOverride | null {
+  if (effectId === undefined) return null;
+  return data.skillOverrides?.[String(effectId)] ?? null;
+}
+
+function withOverride(node: TreeNode, override: SkillOverride): TreeNode {
   return {
     ...node,
     name: override.name || node.name,
     icon: override.icon || node.icon,
     stats: override.stats ?? node.stats,
+    flavourText: override.flavourText ?? node.flavourText,
     isNotable: override.isNotable ?? node.isNotable,
     isKeystone: override.isKeystone ?? node.isKeystone,
   };

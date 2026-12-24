@@ -159,6 +159,24 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     }
   }
 
+  // Warband placeholder notables: the blank "Warband: …" dead ends hanging off
+  // a choice hub's out-edges (1.0.0: four under Lessons in War, reading
+  // "Select a Warband to reveal new Passive Skills"). In game they stand in
+  // for the gated supports until the hub's skill is chosen, then vanish.
+  // Derived structurally — out-neighbour of a choice hub, notable, no
+  // outgoing edges, blank icon — so the stat wording can change without
+  // breaking the derivation. Hub 635's other out-neighbour (42459, Attack
+  // Speed) is a non-notable with a real icon and stays visible.
+  const variantPlaceholderKeys = new Set<string>();
+  for (const hub of variantChoiceHubs) {
+    for (const outKey of nodes[hub]?.out ?? []) {
+      const target = nodes[String(outKey)];
+      if (!target || (target.out ?? []).length > 0 || !target.isNotable) continue;
+      if (!target.icon?.endsWith('MasteryBlank.png')) continue;
+      variantPlaceholderKeys.add(String(outKey));
+    }
+  }
+
   if (import.meta.env.DEV && import.meta.env.VITE_TREE_DIAGNOSTICS === 'true') {
     runExportDiagnostics(raw, edges, startNodeByClassIndex);
   }
@@ -176,6 +194,7 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     weaponMasteryKeys,
     variantChoiceHubs,
     variantEffectHubs,
+    variantPlaceholderKeys,
   };
 }
 
@@ -209,10 +228,10 @@ export function isUnlockConstraintSatisfied(
 }
 
 /** Return the set of constraint-locked node keys that are currently hidden
- *  (constraint unsatisfied). Empty when no constrained nodes exist or all
- *  constraints are met. */
+ *  (constraint unsatisfied), plus warband placeholders whose hub is allocated
+ *  and chosen. Empty when no constraints exist and nothing is chosen. */
 export function computeConstraintHiddenKeys(
-  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys' | 'variantEffectHubs'>,
+  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys' | 'variantEffectHubs' | 'variantChoiceHubs' | 'variantPlaceholderKeys'>,
   ascendancyId: string | null,
   allocated: ReadonlySet<string>,
   variantChoices: VariantChoices = NO_CHOICES,
@@ -223,6 +242,15 @@ export function computeConstraintHiddenKeys(
     if (!constraint) continue;
     if (!isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data, variantChoices)) {
       hidden.add(key);
+    }
+  }
+  // Warband placeholders hide exactly when the chosen skill's supports appear:
+  // same trigger (hub allocated + choice recorded), so the two swap in place.
+  for (const hub of data.variantChoiceHubs) {
+    if (variantChoices[hub] === undefined || !allocated.has(hub)) continue;
+    for (const outKey of data.nodes[hub]?.out ?? []) {
+      const key = String(outKey);
+      if (data.variantPlaceholderKeys.has(key)) hidden.add(key);
     }
   }
   return hidden;

@@ -146,7 +146,7 @@ export async function mount(
     // allocated, and the edges carry the set colour (gold/green/red).
     const all = ctx.pathing?.allAllocated ?? allAllocated(allocation);
     const state = useStore.getState();
-    applyNodeStates(data, atlases, ctx.nodeWraps, ctx.nodeStates, all, previewPath, state.className, state.ascendancyId, state.attributeChoices, state.defaultAttribute);
+    applyNodeStates(data, atlases, ctx.nodeWraps, ctx.nodeStates, all, previewPath, state.className, state.ascendancyId, state.attributeChoices, state.defaultAttribute, choices);
     applyConstraintVisibility(ctx);
     ctx.redrawMainEdges?.(allocation, previewPath);
     ctx.redrawOverlayEdges?.(allocation, previewPath);

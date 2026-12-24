@@ -2,8 +2,9 @@ import { normalizeTreeData } from '../../src/data/normalize';
 import type { RawTreeData, TreeNode } from '../../src/data/types';
 
 /** Small directed export; gameplay must traverse its links in either direction.
- *  1—2—3 branches to 4 and 5; 1—6 is an independent branch. */
-export function makeTree(extra: Record<string, Partial<TreeNode>> = {}) {
+ *  1—2—3 branches to 4 and 5; 1—6 is an independent branch. `rawExtra` merges
+ *  additional top-level raw fields (e.g. `skillOverrides`). */
+export function makeTree(extra: Record<string, Partial<TreeNode>> = {}, rawExtra: Partial<RawTreeData> = {}) {
   const nodes: Record<string, TreeNode> = {};
   for (const key of ['root', '1', '2', '3', '4', '5', '6', '10', '11', ...Object.keys(extra)]) {
     nodes[key] = {
@@ -24,6 +25,7 @@ export function makeTree(extra: Record<string, Partial<TreeNode>> = {}) {
   const raw: RawTreeData = {
     tree: 'test', nodes, edges, groups: {}, jewelSlots: [],
     min_x: -100, min_y: -100, max_x: 100, max_y: 100,
+    ...rawExtra,
     classes: [{
       name: 'Witch', base_str: 0, base_dex: 0, base_int: 0,
       image: '', image_offset_x: 0, image_offset_y: 0,

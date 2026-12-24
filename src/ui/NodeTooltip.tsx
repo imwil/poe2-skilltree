@@ -6,7 +6,7 @@ import KeyboardNodeInspector from './KeyboardNodeInspector';
 import { pathCost, proposeNodeEdit } from '../interaction/nodeActions';
 import { palette, fontDisplay } from './theme';
 import type { TreeNode } from '../data/types';
-import { displayNode } from '../data/classOverrides';
+import { displayNode, variantOverrideForChoice } from '../data/classOverrides';
 import { attributeNode } from '../state/attributes';
 import { variantSkillName } from '../state/variantState';
 import { passiveTooltipNode } from '../interaction/passiveEffects';
@@ -43,9 +43,9 @@ export default function NodeTooltip() {
     ? proposeNodeEdit(nodeKey, data, { allocation, ascendancyId, className, allocationMode, variantChoices }) : null,
     [nodeKey, data, allocation, ascendancyId, className, allocationMode, variantChoices, pointerRemoval]);
   if (!hovered || !data || pending) return null;
-  // Shared-start classes swap a few nodes one-for-one (overridePairs); show
-  // the display node for the selected class/ascendancy.
-  const original = displayNode(data, hovered.nodeKey, className, ascendancyId);
+  // Shared-start classes swap a few nodes one-for-one (overridePairs), and a
+  // chosen variant hub swaps to its skill's row; show the display node.
+  const original = displayNode(data, hovered.nodeKey, className, ascendancyId, variantChoices);
   if (!original?.name) return null;
   const node = passiveTooltipNode(attributeNode(original, choices[hovered.nodeKey], data), data, allocation, ascendancyId);
   // Ascendancy nodes aren't weapon-set-split — suppress the allocation-state
@@ -58,12 +58,16 @@ export default function NodeTooltip() {
     ? pathCost(proposal.next, allocation, data, ascendancyId) : null;
 
   const error = typeof proposal === 'string' ? proposal : proposal?.error;
-  // A variant-choice hub shows its recorded skill once allocated and chosen.
-  const variantSkill = hovered && data && data.variantChoiceHubs.has(hovered.nodeKey) && isAllocated(allocation, hovered.nodeKey)
-    ? variantSkillName(data, hovered.nodeKey, variantChoices[hovered.nodeKey])
-    : null;
+  // A variant-choice hub shows its recorded skill once allocated and chosen,
+  // plus the warband's flavour lines from the same skillOverrides row.
+  const variantHub = hovered && data && data.variantChoiceHubs.has(hovered.nodeKey) && isAllocated(allocation, hovered.nodeKey)
+    ? hovered.nodeKey : null;
+  const variantChoice = variantHub !== null ? variantChoices[variantHub] : undefined;
+  const variantSkill = variantHub !== null ? variantSkillName(data, variantHub, variantChoice) : null;
+  const variantFlavour = variantHub !== null ? variantOverrideForChoice(data, variantChoice)?.flavourText ?? null : null;
   const contents = <>
-    <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} variantSkill={variantSkill} dismissible={isMobile} />
+    <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} variantSkill={variantSkill}
+      variantFlavour={variantFlavour} dismissible={isMobile} />
     {proposal && typeof proposal !== 'string' && proposal.path.length > 0 &&
       <div className="node-tooltip-note">{pathCost(allocation, proposal.next, data, ascendancyId)}</div>}
     {error && hovered.inputType !== 'keyboard' && <div className="node-tooltip-note">{error}</div>}
@@ -79,8 +83,9 @@ export default function NodeTooltip() {
   );
 }
 
-function NodeTooltipContents({ node, bucket, thirdSet, variantSkill, dismissible }: Readonly<{
-  node: TreeNode; bucket: AllocationMode | null; thirdSet: boolean; variantSkill: string | null; dismissible?: boolean;
+function NodeTooltipContents({ node, bucket, thirdSet, variantSkill, variantFlavour, dismissible }: Readonly<{
+  node: TreeNode; bucket: AllocationMode | null; thirdSet: boolean; variantSkill: string | null;
+  variantFlavour: string[] | null; dismissible?: boolean;
 }>) {
   const stats = node.stats ?? [];
   return (
@@ -98,6 +103,11 @@ function NodeTooltipContents({ node, bucket, thirdSet, variantSkill, dismissible
             </li>
           ))}
         </ul>
+      )}
+      {variantFlavour && variantFlavour.length > 0 && (
+        <div style={flavourStyle}>
+          {variantFlavour.map((line, i) => <div key={i}>{line}</div>)}
+        </div>
       )}
       {variantSkill && (
         <div style={allocStateStyle}>
@@ -251,6 +261,16 @@ const statLineStyle: React.CSSProperties = {
   color: palette.textMetal,
   borderLeft: `2px solid ${palette.runeDark}`,
   paddingLeft: 8,
+};
+
+// Warband flavour lines under a chosen variant hub's stats — italic lore,
+// centred, muted. Only variant overrides carry flavour today.
+const flavourStyle: React.CSSProperties = {
+  padding: '0 14px 10px',
+  fontStyle: 'italic',
+  color: palette.textMuted,
+  textAlign: 'center',
+  lineHeight: 1.45,
 };
 
 const statBodyStyle: React.CSSProperties = {

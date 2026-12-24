@@ -53,6 +53,28 @@ connecting back to the hub, sharing four positions) through an
 so those gates fail closed until a skill is chosen: all twelve supports stay
 hidden, unsearchable and unallocatable.
 
+The export also places four blank "Warband:" placeholder notables
+(36093 / 2714 / 56149 / 65349) on the hub's out-edges, each reading "Select a
+Warband to reveal new Passive Skills". Normalization derives them structurally
+as `variantPlaceholderKeys` — notable dead ends with the blank icon off a
+choice hub's out-edges — so the wording can change without breaking the
+derivation; the hub's other out-neighbour (42459, Attack Speed) is a real
+passive and stays visible. Placeholders show while no skill is chosen and hide
+— with their edges, search hits and pathing — once the hub is allocated and
+its choice is recorded: the same trigger that reveals the chosen skill's
+supports, so the two swap in place. A choice without its hub allocated keeps
+them visible, matching the supports' fail-closed gates.
+
+Once chosen, the hub swaps to its skill's `skillOverrides` row (keyed by the
+effect id): the warband name ("Redblade", "Mutewind", "Brinerot"), the
+medallion icon (`MasterAtArmsWarbandChoice<Warband>.png`, packed in both icon
+atlases under the notable kind), the "Grants Skill" stat and the warband's
+flavour text. `displayNode` in `src/data/classOverrides.ts` resolves this next
+to the class/ascendancy pairs; the canvas sprite, pointer tooltip and keyboard
+inspector share it, and the tooltip keeps its "Skill" line under the flavour.
+Position, links, skill id and allocation identity stay the hub's base ones, so
+builds and share links are unaffected.
+
 1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only Lessons in War's
 effects gate nodes. Normalization derives `variantChoiceHubs` (hubs whose
 effects gate something — the picker's scope) and `variantEffectHubs`
@@ -73,7 +95,8 @@ builds and share links (`vc_<hub>=<effect>` params, snapshots'
 and imply it, while the choice itself survives only in the planner link.
 
 Verified against the bundled 1.0.0 export (hub 635, its three variant effects,
-the twelve gated support nodes) on 2026-12-24; regressions live in
+the twelve gated support nodes, the four warband placeholders and their
+`skillOverrides` rows) on 2026-12-25; regressions live in
 `tests/variant-choice.test.tsx`.
 
 ## Entwined Realities and radius previews
@@ -119,6 +142,12 @@ falls back to the base sprite when the atlas packs no frame for the override
 icon (two 1.0.0 pairs pack their icon under a different node kind). Replacement
 ascendancies like Abyssal Lich play on Lich's nodes without carrying their
 `ascendancyId`, so ascendancy pairs key on the selected ascendancy alone.
+
+Variant-choice hubs extend the same adapter: a recorded choice applies the
+effect's `skillOverrides` row on top (warband name, medallion icon, granted-skill
+stat, flavour) — see [Lessons in War](#lessons-in-war-and-variant-skill-choices).
+The search index keeps the base display there, since choices are dynamic state
+and the index is cached per class/ascendancy.
 
 Allocation, budgets, pathing and serialization keep using base keys, so builds
 and share links stay class-independent. 1.0.0 ships 223 class and 13 ascendancy

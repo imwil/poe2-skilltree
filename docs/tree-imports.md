@@ -99,8 +99,13 @@ are legitimate game changes, not adapter bugs:
   `grantedSkill.typeLine`). Each effect gates four support passives through
   `unlockConstraint` (twelve Duelist1 notables connecting back to the hub);
   effect ids are not node keys, so the gates fail closed until a skill is
-  chosen. 1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only this hub's
-  effects gate nodes — normalization derives `variantChoiceHubs` /
+  chosen. The hub's out-edges also carry four blank "Warband:" placeholder
+  notables (36093/2714/56149/65349, "Select a Warband to reveal new Passive
+  Skills"), derived structurally as `variantPlaceholderKeys` and hidden once
+  the hub is chosen; and `skillOverrides` keyed by the effect ids carry the
+  chosen-state display swap (warband name, medallion icon, "Grants Skill"
+  stat, flavour). 1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only
+  this hub's effects gate nodes — normalization derives `variantChoiceHubs` /
   `variantEffectHubs` and the rest stay ordinary notables. The mechanic is
   absent from 0.5.x exports. See
   [passive tree effects](passive-tree-effects.md); regressions live in

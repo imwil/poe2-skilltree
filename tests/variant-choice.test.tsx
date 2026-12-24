@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { RawTreeData, TreeNode, TreeData } from '../src/data/types';
+import { displayNode } from '../src/data/classOverrides';
 import { computeConstraintHiddenKeys, frontierKeysFor, normalizeTreeData } from '../src/data/normalize';
 import { VERSIONS } from '../src/data/versions';
 import { allAllocated, buildAllocation } from '../src/state/allocation';
@@ -39,10 +40,12 @@ function ready(data: TreeData, className: string, ascendancyId: string | null) {
 }
 
 /** Synthetic tree shaped like the Lessons in War export: a variant hub
- *  ('12') off the ascendancy start with three skills, and twelve support
- *  passives gated by the hub's variant effects — four per skill, matching the
- *  real export's overlapping positions. '30' is a variant hub whose effects
- *  gate nothing, so it must stay out of the picker's scope. */
+ *  ('12') off the ascendancy start with three skills, twelve support passives
+ *  gated by the hub's variant effects — four per skill, matching the real
+ *  export's overlapping positions — plus four blank "Warband:" placeholder
+ *  dead ends off the hub's out-edges, and `skillOverrides` rows for the three
+ *  effects carrying the warband display swap. '30' is a variant hub whose
+ *  effects gate nothing, so it must stay out of the picker's scope. */
 function variantTree(): TreeData {
   const effects = [100, 200, 300];
   const supports: Record<string, Partial<TreeNode>> = {};
@@ -51,6 +54,14 @@ function variantTree(): TreeData {
       name: `Support ${key}`, ascendancyId: 'Witch1', isNotable: true,
       in: [], out: ['12'], unlockConstraint: { nodes: [effects[Math.floor(i / 4)]!] },
       x: 100 + i, y: 0,
+    };
+  });
+  const placeholders: Record<string, Partial<TreeNode>> = {};
+  keys(31, 4).forEach((key, i) => {
+    placeholders[key] = {
+      name: `Warband: ${key}`, ascendancyId: 'Witch1', isNotable: true,
+      icon: 'Art/2DArt/SkillIcons/passives/MasteryBlank.png',
+      in: ['12'], out: [], x: -i, y: 50,
     };
   });
   return makeTree({
@@ -65,7 +76,7 @@ function variantTree(): TreeData {
         { effect: 200, grantedSkill: { typeLine: 'Skill B' } },
         { effect: 300, grantedSkill: { typeLine: 'Skill C' } },
       ],
-      in: ['10', ...keys(13, 12)], out: [], x: 0, y: 0,
+      in: ['10', ...keys(13, 12)], out: keys(31, 4), x: 0, y: 0,
     },
     '30': {
       name: 'Inert Variant Hub', ascendancyId: 'Witch1',
@@ -74,6 +85,15 @@ function variantTree(): TreeData {
       in: ['10'], x: 200, y: 0,
     },
     ...supports,
+    ...placeholders,
+  }, {
+    skillOverrides: Object.fromEntries(effects.map((effect, i) => [String(effect), {
+      name: `Warband ${String.fromCharCode(65 + i)}`,
+      icon: `Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsWarbandChoice${String.fromCharCode(65 + i)}.png`,
+      stats: [`Grants Skill: <underline>{Skill ${String.fromCharCode(65 + i)}}`],
+      flavourText: [`Flavour ${String.fromCharCode(65 + i)} first line`, `Flavour ${String.fromCharCode(65 + i)} second line`],
+      isNotable: true,
+    }])),
   });
 }
 
@@ -90,10 +110,43 @@ describe('variant-choice derivation', () => {
     const hub = allAllocated(buildAllocation(['12'], [], []));
     expect(computeConstraintHiddenKeys(data, 'Witch1', hub).size).toBe(12);
     const hiddenA = [...computeConstraintHiddenKeys(data, 'Witch1', hub, { '12': 100 })].sort();
-    expect(hiddenA).toEqual(keys(17, 8).sort()); // B + C supports hidden
+    // B + C supports hidden, and the placeholders hide with the chosen skill's
+    // supports appearing — same trigger, so the two swap in place.
+    expect(hiddenA).toEqual([...keys(17, 8), ...keys(31, 4)].sort());
     expect(computeConstraintHiddenKeys(data, 'Witch1', hub, { '12': 100 }).has('13')).toBe(false);
     // A choice without the hub allocated stays unsatisfied (fail closed).
     expect(computeConstraintHiddenKeys(data, 'Witch1', new Set(), { '12': 100 }).size).toBe(12);
+  });
+
+  it('derives warband placeholders and hides them once the hub is chosen', () => {
+    const data = variantTree();
+    expect([...data.variantPlaceholderKeys].sort()).toEqual(keys(31, 4).sort());
+    const hub = allAllocated(buildAllocation(['12'], [], []));
+    // Visible while unchosen; hidden once the hub is allocated and chosen;
+    // visible again when a choice outlives its allocation (fail closed).
+    expect(computeConstraintHiddenKeys(data, 'Witch1', hub).has('31')).toBe(false);
+    expect(computeConstraintHiddenKeys(data, 'Witch1', hub, { '12': 100 }).has('31')).toBe(true);
+    expect(computeConstraintHiddenKeys(data, 'Witch1', new Set(), { '12': 100 }).has('31')).toBe(false);
+  });
+
+  it('swaps a chosen hub to its skill display row, keeping position and links', () => {
+    const data = variantTree();
+    const base = data.nodes['12']!;
+    // No choice → the base node itself (identity, so callers can compare).
+    expect(displayNode(data, '12', 'Witch', 'Witch1')).toBe(base);
+    const chosen = displayNode(data, '12', 'Witch', 'Witch1', { '12': 100 })!;
+    expect(chosen.name).toBe('Warband A');
+    expect(chosen.icon).toContain('WarbandChoiceA.png');
+    expect(chosen.stats).toEqual(['Grants Skill: <underline>{Skill A}']);
+    expect(chosen.flavourText).toEqual(['Flavour A first line', 'Flavour A second line']);
+    expect(chosen.isNotable).toBe(true);
+    // Position, links and allocation identity are untouched.
+    expect(chosen.x).toBe(base.x);
+    expect(chosen.out).toBe(base.out);
+    expect(chosen.skill).toBe(base.skill);
+    // Unknown effects and inert hubs keep the base display.
+    expect(displayNode(data, '12', 'Witch', 'Witch1', { '12': 999 })).toBe(base);
+    expect(displayNode(data, '30', 'Witch', 'Witch1', { '30': 400 })).toBe(data.nodes['30']);
   });
 
   it('blocks unchosen supports from pathing and search', () => {
@@ -109,6 +162,11 @@ describe('variant-choice derivation', () => {
     expect(visibleSearchMatches('Support 13', data, 'Witch', 'Witch1', all)).toEqual([]);
     expect(visibleSearchMatches('Support 13', data, 'Witch', 'Witch1', all, { '12': 100 })).toEqual(['13']);
     expect(visibleSearchMatches('Support 17', data, 'Witch', 'Witch1', all, { '12': 100 })).toEqual([]);
+    // The chosen hub hides its placeholders too: unpathable and unsearchable.
+    expect(ctx.hiddenKeys.has('31')).toBe(true);
+    expect(ctx.blockedByMode.shared.has('31')).toBe(true);
+    expect(visibleSearchMatches('Warband: 31', data, 'Witch', 'Witch1', all, { '12': 100 })).toEqual([]);
+    expect(visibleSearchMatches('Warband: 31', data, 'Witch', 'Witch1', new Set())).toEqual(['31']);
   });
 });
 
@@ -263,6 +321,7 @@ describe('Lessons in War in export 1.0.0', () => {
   const forge = ['52449', '15479', '29066', '15234'];
   const tempest = ['40578', '26959', '54987', '38214'];
   const storm = ['2349', '5252', '9029', '62321'];
+  const placeholders = ['36093', '2714', '56149', '65349'];
 
   it('derives the hub, its three effects, and the twelve gated supports', () => {
     expect([...data.variantChoiceHubs]).toEqual([hub]);
@@ -284,6 +343,56 @@ describe('Lessons in War in export 1.0.0', () => {
     const hiddenForge = computeConstraintHiddenKeys(data, 'Duelist1', new Set([hub]), { '635': 19007 });
     expect(forge.every((key) => !hiddenForge.has(key))).toBe(true);
     expect(hiddenForge.has('5252')).toBe(true); // Storm support stays hidden
+  });
+
+  it('derives the four warband placeholders and hides them once chosen', () => {
+    expect([...data.variantPlaceholderKeys].sort()).toEqual([...placeholders].sort());
+    // 42459 (Attack Speed) is a real dead-end out-neighbour, not a placeholder.
+    expect(data.variantPlaceholderKeys.has('42459')).toBe(false);
+    const noChoice = computeConstraintHiddenKeys(data, 'Duelist1', new Set([hub]));
+    expect(placeholders.every((key) => !noChoice.has(key))).toBe(true);
+    const chosen = computeConstraintHiddenKeys(data, 'Duelist1', new Set([hub]), { '635': 19007 });
+    expect(placeholders.every((key) => chosen.has(key))).toBe(true);
+    // A choice without the hub allocated keeps them visible (fail closed).
+    const unallocated = computeConstraintHiddenKeys(data, 'Duelist1', new Set(), { '635': 19007 });
+    expect(placeholders.every((key) => !unallocated.has(key))).toBe(true);
+  });
+
+  it('swaps the hub display to the chosen warband row', () => {
+    expect(displayNode(data, hub, 'Duelist', 'Duelist1')).toBe(data.nodes[hub]);
+    const red = displayNode(data, hub, 'Duelist', 'Duelist1', { '635': 19007 })!;
+    expect(red.name).toBe('Redblade');
+    expect(red.icon).toBe('Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsWarbandChoiceRedblade.png');
+    expect(red.stats?.[0]).toContain('Forge of the Molten One');
+    expect(red.flavourText?.[0]).toContain('Redblade caldera');
+    expect(displayNode(data, hub, 'Duelist', 'Duelist1', { '635': 19993 })!.name).toBe('Mutewind');
+    expect(displayNode(data, hub, 'Duelist', 'Duelist1', { '635': 20051 })!.name).toBe('Brinerot');
+    // Position, links and allocation identity are untouched.
+    expect(red.x).toBe(data.nodes[hub]!.x);
+    expect(red.out).toBe(data.nodes[hub]!.out);
+    expect(red.skill).toBe(data.nodes[hub]!.skill);
+  });
+
+  it('packs the warband medallion frames in both icon atlases', () => {
+    const assets = resolve('public', 'trees', '1.0.0', 'assets');
+    const active = JSON.parse(readFileSync(resolve(assets, 'skills.json'), 'utf8')) as { frames: Record<string, unknown> };
+    const disabled = JSON.parse(readFileSync(resolve(assets, 'skills-disabled.json'), 'utf8')) as { frames: Record<string, unknown> };
+    for (const warband of ['Redblade', 'Mutewind', 'Brinerot']) {
+      const key = `notableActive:Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsWarbandChoice${warband}.png`;
+      expect(active.frames[key], key).toBeDefined();
+      const offKey = key.replace('notableActive:', 'notableInactive:');
+      expect(disabled.frames[offKey], offKey).toBeDefined();
+    }
+  });
+
+  it('shows the warband name, flavour and skill on the hub tooltip', () => {
+    ready(data, 'Duelist', 'Duelist1');
+    useStore.setState({ allocation: buildAllocation([hub], [], []), variantChoices: { '635': 19007 } });
+    useStore.getState().setHoverState({ nodeKey: hub, clientX: 10, clientY: 10, inputType: 'mouse' }, []);
+    const html = renderToStaticMarkup(<NodeTooltip />);
+    expect(html).toContain('Redblade');
+    expect(html).toContain('Redblade caldera');
+    expect(html).toContain('Forge of the Molten One');
   });
 
   it('runs the full flow: allocate the hub, pick a skill, allocate its support', () => {
@@ -363,6 +472,7 @@ describe('exports without variant hubs', () => {
     const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
     expect(data.variantChoiceHubs.size).toBe(0);
     expect(data.variantEffectHubs.size).toBe(0);
+    expect(data.variantPlaceholderKeys.size).toBe(0);
     // A 1.0.0-style choice cannot leak in: the hub key does not gate anything here.
     expect(reconcileSnapshot({ version, className: 'Witch', ascendancyId: null,
       shared: [], set1: [], set2: [], variantChoices: { '635': 19007 } }, data)).toEqual({
@@ -381,10 +491,18 @@ describe('variant-choice UI', () => {
     const html = renderToStaticMarkup(<NodeTooltip />);
     expect(html).toContain('Skill');
     expect(html).toContain('Skill A');
-    // An unallocated hub shows no choice line.
-    useStore.setState({ allocation: buildAllocation([], [], []) });
+    // The hub swaps to its warband display: name + flavour, skill line kept.
+    expect(html).toContain('Warband A');
+    expect(html).toContain('Flavour A first line');
+    // An unallocated, unchosen hub shows the base display and no choice line.
+    // (The allocation/choice change dismisses inspection — re-hover to inspect
+    // the same node again.)
+    useStore.setState({ allocation: buildAllocation([], [], []), variantChoices: {} });
+    useStore.getState().setHoverState({ nodeKey: '12', clientX: 10, clientY: 10, inputType: 'mouse' }, []);
     const plain = renderToStaticMarkup(<NodeTooltip />);
+    expect(plain).toContain('Lessons in War');
     expect(plain).not.toContain('Skill A');
+    expect(plain).not.toContain('Flavour A first line');
   });
 
   it('renders the picker with all three skills and the current selection', () => {

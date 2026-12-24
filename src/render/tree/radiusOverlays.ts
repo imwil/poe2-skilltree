@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import type { TreeData } from '../../data/types';
+import type { TreeData, VariantChoices } from '../../data/types';
 import type { PathingContext } from '../../interaction/pathingContext';
 import type { MountContext } from './types';
 import { MEDIUM_RADIUS } from '../../interaction/pathing';
@@ -28,6 +28,8 @@ const KEYSTONE_RING_COLOR = 0xffd66a;
  *  contrast with the gold allocated-node frames and the cyan search rings, so
  *  the relationship is unambiguous at a glance. */
 const UNLOCK_RING_COLOR = 0xc060ff;
+
+const NO_CHOICES: VariantChoices = Object.freeze({});
 
 const UNLOCK_RING_WIDTH = 5;
 
@@ -123,6 +125,7 @@ export function applyUnlockHighlight(
   ctx: MountContext,
   data: TreeData,
   allocated: ReadonlySet<string>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): void {
   const layer = ctx.unlockHighlightLayer;
   const worldContainer = ctx.worldContainer;
@@ -136,10 +139,12 @@ export function applyUnlockHighlight(
   for (const key of data.constrainedNodeKeys) {
     const constraint = data.nodes[key]?.unlockConstraint;
     if (!constraint) continue;
-    if (!isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data)) continue;
+    if (!isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data, variantChoices)) continue;
     ringKeys.add(key);
     for (const skillId of constraint.nodes) {
-      const gateKey = data.nodeBySkillId.get(skillId);
+      // Gate nodes ring too; variant effect ids resolve to their hub instead
+      // (Lessons in War rings the hub + its chosen skill's support passives).
+      const gateKey = data.nodeBySkillId.get(skillId) ?? data.variantEffectHubs.get(skillId);
       if (gateKey) ringKeys.add(gateKey);
     }
   }

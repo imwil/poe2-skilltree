@@ -1,4 +1,4 @@
-import type { TreeData } from '../../data/types';
+import type { TreeData, VariantChoices } from '../../data/types';
 import type { AtlasBundle } from '../atlas';
 import type { MountContext } from './types';
 import { createPixiApp, createViewport, computeFitScale, configureViewport, setInitialCamera, attachResizeObserver } from './viewport';
@@ -131,12 +131,16 @@ export async function mount(
   // every wrap and edge layer is registered. The subscription unsubs in the
   // useEffect cleanup via `ctx.unsubscribeStore`.
   let pathingAllocation: Allocation | null = null;
+  let pathingChoices: VariantChoices | null = null;
   const applyAll = (allocation: Allocation, previewPath: readonly string[] | null) => {
-    // Pathing and constraint sets depend on allocation, not on which node is
-    // currently previewed. Keep preview-only paints from rebuilding them.
-    if (pathingAllocation !== allocation) {
-      refreshConstraintState(ctx, data, allocation);
+    // Pathing and constraint sets depend on the allocation AND the recorded
+    // skill choices (variant-effect gates), not on which node is currently
+    // previewed. Keep preview-only paints from rebuilding them.
+    const choices = useStore.getState().variantChoices;
+    if (pathingAllocation !== allocation || pathingChoices !== choices) {
+      refreshConstraintState(ctx, data, allocation, choices);
       pathingAllocation = allocation;
+      pathingChoices = choices;
     }
     // Both weapon-set trees are always shown: every allocated node paints as
     // allocated, and the edges carry the set colour (gold/green/red).
@@ -147,7 +151,7 @@ export async function mount(
     ctx.redrawMainEdges?.(allocation, previewPath);
     ctx.redrawOverlayEdges?.(allocation, previewPath);
     ctx.redrawMasteries?.(all);
-    applyUnlockHighlight(ctx, data, all);
+    applyUnlockHighlight(ctx, data, all, choices);
   };
   ctx.applyAll = applyAll;
   ctx.swapContext = (nextClassName, nextAscendancyId) => {
@@ -183,15 +187,18 @@ export async function mount(
       drawRemovalPreview(removalLayer, removalKeys, ctx, worldContainer);
     }
     const allocationChanged = s.allocation !== prev.allocation;
+    const choicesChanged = s.variantChoices !== prev.variantChoices;
     const modeChanged = s.allocationMode !== prev.allocationMode;
     if (allocationChanged || modeChanged || s.previewPath === null) ctx.activationPreview = null;
     if (allocationChanged || modeChanged) ctx.hoverPreviewDependencies = null;
-    if (allocationChanged && pathingAllocation !== s.allocation) {
-      refreshConstraintState(ctx, data, s.allocation);
+    if ((allocationChanged || choicesChanged) &&
+      (pathingAllocation !== s.allocation || pathingChoices !== s.variantChoices)) {
+      refreshConstraintState(ctx, data, s.allocation, s.variantChoices);
       pathingAllocation = s.allocation;
+      pathingChoices = s.variantChoices;
     }
 
-    if (allocationChanged || s.previewPath !== prev.previewPath ||
+    if (allocationChanged || choicesChanged || s.previewPath !== prev.previewPath ||
       s.attributeChoices !== prev.attributeChoices || s.defaultAttribute !== prev.defaultAttribute) {
       applyAll(s.allocation, s.previewPath);
     }
@@ -201,7 +208,7 @@ export async function mount(
     // Redraw the radius overlay when either the hovered node OR the Entwined-
     // active flag flips. The pathing context is already refreshed by applyAll
     // above, so `ctx.pathing.entwinedActive` is current.
-    if (s.hovered?.nodeKey !== prev.hovered?.nodeKey || allocationChanged) {
+    if (s.hovered?.nodeKey !== prev.hovered?.nodeKey || allocationChanged || choicesChanged) {
       applyJewelOverlay(s.hovered, data, ctx.nodeWraps, jewelOverlay, worldContainer, ctx.pathing);
     }
     if (s.hovered?.nodeKey !== prev.hovered?.nodeKey) {
@@ -209,7 +216,7 @@ export async function mount(
     }
     handleSearchCameraTransition(viewport, world, ctx.fitScale, ctx.nodeWraps, worldContainer, ctx.reduceMotion, prev, s);
     // Tooltip coordinates and unrelated toolbar state do not change the canvas.
-    if (allocationChanged || modeChanged || s.previewPath !== prev.previewPath ||
+    if (allocationChanged || choicesChanged || modeChanged || s.previewPath !== prev.previewPath ||
       s.attributeChoices !== prev.attributeChoices || s.defaultAttribute !== prev.defaultAttribute ||
       s.pendingRemoval !== prev.pendingRemoval || s.attributeRemovalPreview !== prev.attributeRemovalPreview ||
       s.hovered?.nodeKey !== prev.hovered?.nodeKey || s.hovered?.inputType !== prev.hovered?.inputType ||

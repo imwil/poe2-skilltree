@@ -1,7 +1,9 @@
 import { computeConstraintHiddenKeys } from '../data/normalize';
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import { allAllocated, frontierForMode, blockedForMode, type Allocation, type AllocationMode } from '../state/allocation';
 import { buildBlockedKeys, computeEntwinedAllocatableKeys, isEntwinedRealitiesActive, walkAllocated } from './pathing';
+
+const EMPTY_CHOICES: VariantChoices = Object.freeze({});
 
 /** Allocation and graph context shared by previews and committed node edits. */
 export interface PathingContext {
@@ -24,17 +26,19 @@ export interface PathingContext {
  *  base block set once, then the per-edit-mode frontier and blocked sets (the
  *  main tree can't route through weapon-set nodes; the sets can't route through
  *  each other). Constraint gates are shared ascendancy
- *  nodes; Entwined anchors must also belong to the shared tree. */
+ *  nodes; Entwined anchors must also belong to the shared tree. `variantChoices`
+ *  resolve variant-effect gates (Lessons in War) against recorded skill choices. */
 export function buildPathingContext(
   data: TreeData,
   classStartKey: string,
   ascendancyId: string | null,
   frontierKeys: ReadonlySet<string>,
   allocation: Allocation,
+  variantChoices: VariantChoices = EMPTY_CHOICES,
 ): PathingContext {
   const all = allAllocated(allocation);
-  const hiddenKeys = computeConstraintHiddenKeys(data, ascendancyId, all);
-  const base = buildBlockedKeys(data, classStartKey, ascendancyId, all);
+  const hiddenKeys = computeConstraintHiddenKeys(data, ascendancyId, all, variantChoices);
+  const base = buildBlockedKeys(data, classStartKey, ascendancyId, all, variantChoices);
   const entwinedActive = isEntwinedRealitiesActive(data, allocation.shared, ascendancyId);
   const frontier = (mode: AllocationMode) => {
     const active = frontierForMode(allocation, mode);

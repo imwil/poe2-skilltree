@@ -19,6 +19,7 @@ export default function KeyboardNodeInspector({ nodeKey, data, children }: Reado
   const error = typeof proposal === 'string' ? proposal : proposal?.error;
   const allocated = bucketOf(state.allocation, nodeKey) !== null;
   const attribute = allocated && data.nodes[nodeKey]?.isGenericAttribute;
+  const variant = allocated && data.variantChoiceHubs.has(nodeKey);
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -40,9 +41,10 @@ export default function KeyboardNodeInspector({ nodeKey, data, children }: Reado
         if (live.hovered?.nodeKey !== nodeKey || live.status.kind !== 'ready' || live.status.data !== data) return;
         ref.current?.close();
         if (attribute) live.openAttributeEditor({ kind: 'node', nodeKey });
+        else if (variant) live.openVariantEditor(nodeKey);
         else if (allocated) live.requestRemoval(nodeKey, data);
         else live.requestNodeAllocation(nodeKey, data);
-      }}>{attribute ? 'Edit attribute' : allocated ? 'Remove node' : 'Allocate path'}</button>}
+      }}>{attribute ? 'Edit attribute' : variant ? 'Change skill' : allocated ? 'Remove node' : 'Allocate path'}</button>}
     </div>
   </dialog>;
 }

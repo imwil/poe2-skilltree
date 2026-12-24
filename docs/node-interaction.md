@@ -13,7 +13,12 @@ uses mobile interactions.
 - Hover a node to see its name and stats. For an available unallocated node,
   highlight the path to it and show the point cost.
 - Click the node to allocate the path. If the path needs a default attribute
-  choice, show the choice and the full path cost before completing it.
+  choice, show the choice and the full path cost before completing it. A path
+  ending at a variant-choice hub (Lessons in War) opens its skill picker with
+  the same pending-path pattern; choosing a skill commits hub and choice
+  together, cancelling leaves the build unchanged.
+- Click an allocated variant-choice hub to re-open its picker and switch the
+  chosen skill; the picker's Remove control takes the usual confirmation path.
 - Keep the tooltip informational: it follows the pointer, does not intercept
   it, and has no allocation or close button. Escape dismisses it until the
   pointer leaves and re-enters the node.
@@ -64,7 +69,8 @@ Search highlights matching nodes on the tree. Unlocking or refunding a skill ref
 those highlights even with the toolbar collapsed. Enter and Shift+Enter move
 through matches; Alt+Enter opens a separate accessible inspector for the
 current match. It provides the full node details and an action to allocate,
-edit an attribute, or remove. Escape closes it and returns focus to search.
+edit an attribute, change a variant hub's chosen skill, or remove. Escape
+closes it and returns focus to search.
 Keyboard cascade removals use a confirmation. Undo and redo remain in the
 Build menu and are also available through their keyboard shortcuts. For more
 than ten allocated nodes, R opens the build controls and shows the reset
@@ -96,8 +102,10 @@ confirmation. A second press confirms it. Holding R leaves the dialog open.
   branches before committing. See [weapon-set support](weapon-set-support.md)
   for connectivity and budget rules.
 - **Special choices:** Replacing an option that would remove dependent nodes
-  requires confirmation. Class starts are implicit; use Reset in the Build
-  menu to clear allocations.
+  requires confirmation. Switching a variant hub's chosen skill prunes the old
+  variant's allocated support passives in the same undoable edit — see
+  [passive tree effects](passive-tree-effects.md). Class starts are implicit;
+  use Reset in the Build menu to clear allocations.
 - **Safe interaction:** Pan, pinch, cancelled pointers, and releasing a gesture
   must not allocate or remove nodes. Changes to the build or editing context
   invalidate any pending preview or confirmation rather than committing a

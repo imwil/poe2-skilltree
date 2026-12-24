@@ -1,5 +1,6 @@
 import type { BuildSnapshot } from './store';
 import { isAttributeChoice, parseAttributeChoices } from './attributes';
+import { parseVariantChoices } from './variantState';
 
 export const LIBRARY_KEY = 'poe2-tree:builds';
 export const LEGACY_KEY = 'poe2-tree:last';
@@ -34,6 +35,7 @@ export function parseSnapshot(value: unknown): BuildSnapshot | null {
     ...(set3.length ? { set3 } : {}),
     ...(parsed.attributeChoices ? { attributeChoices: parseAttributeChoices(parsed.attributeChoices) } : {}),
     ...(isAttributeChoice(parsed.defaultAttribute) ? { defaultAttribute: parsed.defaultAttribute } : {}),
+    ...(parsed.variantChoices ? { variantChoices: parseVariantChoices(parsed.variantChoices) } : {}),
   };
 }
 

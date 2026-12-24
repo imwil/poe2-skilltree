@@ -8,10 +8,10 @@ export default function AttributeRemoval({ nodeKey, data, editable }: Readonly<{
   nodeKey: string; data: TreeData; editable: boolean;
 }>) {
   const state = useStore();
-  const { allocation, allocationMode, className, ascendancyId } = state;
+  const { allocation, allocationMode, className, ascendancyId, variantChoices } = state;
   const review = state.pendingRemoval?.key === nodeKey ? state.pendingRemoval : null;
-  const proposal = useMemo(() => proposeNodeEdit(nodeKey, data, { allocation, allocationMode, className, ascendancyId }),
-    [nodeKey, data, allocation, allocationMode, className, ascendancyId]);
+  const proposal = useMemo(() => proposeNodeEdit(nodeKey, data, { allocation, allocationMode, className, ascendancyId, variantChoices }),
+    [nodeKey, data, allocation, allocationMode, className, ascendancyId, variantChoices]);
   const error = typeof proposal === 'string' ? proposal : proposal.error;
   const button = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);

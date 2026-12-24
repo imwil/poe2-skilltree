@@ -1,7 +1,9 @@
-import type { TreeData, TreeNode } from '../data/types';
+import type { TreeData, TreeNode, VariantChoices } from '../data/types';
 import { stripStatsMarkup } from './statsMarkup';
 import { computeConstraintHiddenKeys } from '../data/normalize';
 import { displayNode } from '../data/classOverrides';
+
+const NO_CHOICES: VariantChoices = Object.freeze({});
 
 /**
  * Search index for a single loaded tree.
@@ -49,6 +51,7 @@ const indices = new WeakMap<TreeData, Map<string, SearchEntry[]>>();
 
 export function visibleSearchMatches(
   query: string, data: TreeData, className: string | null, ascendancyId: string | null, allocated: ReadonlySet<string>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ) {
   const context = `${className ?? ''}|${ascendancyId ?? ''}`;
   let perData = indices.get(data);
@@ -61,7 +64,7 @@ export function visibleSearchMatches(
     index = buildSearchIndex(data, (key, node) => displayNode(data, key, className, ascendancyId) ?? node);
     perData.set(context, index);
   }
-  return filterConstraintHidden(findMatches(query, index), data, ascendancyId, allocated);
+  return filterConstraintHidden(findMatches(query, index), data, ascendancyId, allocated, variantChoices);
 }
 
 /** Case- and accent-insensitive normalisation. NFD decomposes a base
@@ -85,14 +88,16 @@ export function findMatches(query: string, index: readonly SearchEntry[]): strin
 /** Drop matches from unselected ascendancies or with unsatisfied constraints — those
  *  nodes are invisible in the canvas, so highlighting them with cyan rings
  *  would point at empty space. Allocating "The Unseen Path" makes the gated
- *  matches reappear on the next keystroke / allocation change. */
+ *  matches reappear on the next keystroke / allocation change. Variant effect
+ *  gates (Lessons in War) resolve against the recorded skill choices. */
 export function filterConstraintHidden(
   matches: readonly string[],
   data: TreeData,
   ascendancyId: string | null,
   allocated: ReadonlySet<string>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): string[] {
-  const hidden = computeConstraintHiddenKeys(data, ascendancyId, allocated);
+  const hidden = computeConstraintHiddenKeys(data, ascendancyId, allocated, variantChoices);
   return matches.filter((key) => !hidden.has(key) &&
     (!data.nodes[key]?.ascendancyId || data.nodes[key]!.ascendancyId === ascendancyId));
 }

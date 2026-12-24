@@ -10,7 +10,12 @@ import { attributeNode, attributeRecommendation, reconcileAttributeChoices } fro
  * https://www.pathofexile.com/developer/docs/game#buildplanner
  * Shared passives use the documented string shorthand; exclusive passives
  * carry weapon_set 1, 2 or 3 (Weapon Set 3 exists with Manifold Master).
- * Numeric export keys are NOT PassiveSkills IDs. */
+ * Numeric export keys are NOT PassiveSkills IDs.
+ *
+ * Limitation: the `.build` format has no field for a variant hub's recorded
+ * skill choice (Lessons in War). The allocated support passives export by id
+ * — they imply the choice — but the choice itself survives only in the
+ * planner's share link (the `vc_` params in `description`-adjacent `link`). */
 export interface GggBuild {
   name: string;
   description: string;
@@ -41,7 +46,9 @@ export function createGggBuild(
   }
 
   const allocation = shareAscendancyAllocation(buildAllocation(snapshot.shared, snapshot.set1, snapshot.set2, snapshot.set3), data);
-  if (pruneAllocation(allocation, snapshot.ascendancyId, data) !== allocation) {
+  // A variant hub's support passives are only unlocked against its recorded
+  // choice — export without it would reject a legal build as "locked".
+  if (pruneAllocation(allocation, snapshot.ascendancyId, data, snapshot.variantChoices) !== allocation) {
     throw new Error('Some allocated passives are locked. Update your tree before exporting.');
   }
   const invalid = exclusiveAllocationError(allocation, data) ?? weaponMasteryAllocationError(allocation, data) ??
@@ -78,6 +85,7 @@ export function createGggBuild(
     sharedKeys: [...allocation.shared], set1Keys: [...allocation.set1], set2Keys: [...allocation.set2],
     set3Keys: [...allocation.set3],
     attributeChoices: choices, defaultAttribute: snapshot.defaultAttribute,
+    variantChoices: snapshot.variantChoices,
   });
   return {
     name: name.trim(),

@@ -89,6 +89,11 @@ export default function TreeVersionNotice({ data }: Readonly<{ data: TreeData }>
                 {visiblePending.droppedAttributeChoices} attribute {visiblePending.droppedAttributeChoices === 1 ? 'choice will' : 'choices will'} be cleared.
               </p>
             )}
+            {visiblePending.droppedVariantChoices > 0 && (
+              <p style={dialogTextStyle}>
+                {visiblePending.droppedVariantChoices} skill {visiblePending.droppedVariantChoices === 1 ? 'choice will' : 'choices will'} be cleared.
+              </p>
+            )}
             {visiblePending.defaultAttributeCleared && (
               <p style={dialogTextStyle}>The default attribute choice will be cleared.</p>
             )}

@@ -1,5 +1,8 @@
 import { runExportDiagnostics } from './exportDiagnostics';
-import type { RawTreeData, TreeData, TreeNode, Edge, UnlockConstraint } from './types';
+import type { RawTreeData, TreeData, TreeNode, Edge, UnlockConstraint, VariantChoices } from './types';
+
+/** Shared empty default so optional choice parameters don't allocate per call. */
+const NO_CHOICES: VariantChoices = Object.freeze({});
 
 /** Some exports retain linked records for skills unavailable in that version. */
 export function isPassivePlaceholder(node: TreeNode): boolean {
@@ -134,6 +137,28 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     break;
   }
 
+  // Variant-choice hubs (1.0.0+ `isMultipleChoiceVariant`): a notable that
+  // grants a choice between several skills. Most hubs' effects gate nothing —
+  // only hubs whose effect ids appear in some `unlockConstraint` need a
+  // recorded choice (the picker); 1.0.0 has exactly one, "Lessons in War"
+  // (635), whose 3 effects gate its 12 support passives.
+  const variantEffectHubs = new Map<number, string>();
+  for (const [key, node] of Object.entries(nodes)) {
+    if (!node.isMultipleChoiceVariant || !node.variantEffects) continue;
+    for (const effect of node.variantEffects) variantEffectHubs.set(effect.effect, key);
+  }
+  const variantChoiceHubs = new Set<string>();
+  for (const node of Object.values(nodes)) {
+    if (!node.unlockConstraint) continue;
+    for (const id of node.unlockConstraint.nodes) {
+      const hub = variantEffectHubs.get(id);
+      if (hub) {
+        variantChoiceHubs.add(hub);
+        break;
+      }
+    }
+  }
+
   if (import.meta.env.DEV && import.meta.env.VITE_TREE_DIAGNOSTICS === 'true') {
     runExportDiagnostics(raw, edges, startNodeByClassIndex);
   }
@@ -149,6 +174,8 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
     constrainedNodeKeys,
     weaponMasteryAnchorKey,
     weaponMasteryKeys,
+    variantChoiceHubs,
+    variantEffectHubs,
   };
 }
 
@@ -157,18 +184,26 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
  *  every skill in `constraint.nodes` is currently allocated.
  *
  *  Resolves skill ids → node keys via `data.nodeBySkillId`; an id with no node
- *  fails closed (constraint unsatisfiable). */
+ *  fails closed (constraint unsatisfiable). Variant effect ids (Lessons in
+ *  War) are not nodes — they resolve to the hub offering them via
+ *  `data.variantEffectHubs` and are satisfied only by that hub's recorded
+ *  choice while the hub is allocated. */
 export function isUnlockConstraintSatisfied(
   constraint: UnlockConstraint,
   ascendancyId: string | null,
   allocated: ReadonlySet<string>,
-  data: Pick<TreeData, 'nodeBySkillId'>,
+  data: Pick<TreeData, 'nodeBySkillId' | 'variantEffectHubs'>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): boolean {
   if (constraint.ascendancy && constraint.ascendancy !== ascendancyId) return false;
   for (const skillId of constraint.nodes) {
     const key = data.nodeBySkillId.get(skillId);
-    if (!key) return false;
-    if (!allocated.has(key)) return false;
+    if (key) {
+      if (!allocated.has(key)) return false;
+      continue;
+    }
+    const hub = data.variantEffectHubs.get(skillId);
+    if (!hub || !allocated.has(hub) || variantChoices[hub] !== skillId) return false;
   }
   return true;
 }
@@ -177,15 +212,16 @@ export function isUnlockConstraintSatisfied(
  *  (constraint unsatisfied). Empty when no constrained nodes exist or all
  *  constraints are met. */
 export function computeConstraintHiddenKeys(
-  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys'>,
+  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys' | 'variantEffectHubs'>,
   ascendancyId: string | null,
   allocated: ReadonlySet<string>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): Set<string> {
   const hidden = new Set<string>();
   for (const key of data.constrainedNodeKeys) {
     const constraint = data.nodes[key]?.unlockConstraint;
     if (!constraint) continue;
-    if (!isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data)) {
+    if (!isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data, variantChoices)) {
       hidden.add(key);
     }
   }
@@ -208,14 +244,15 @@ export function computeConstraintHiddenKeys(
 export function pruneConstraintLocked(
   allocated: ReadonlySet<string>,
   ascendancyId: string | null,
-  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys'>,
+  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'constrainedNodeKeys' | 'variantEffectHubs'>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): ReadonlySet<string> {
   if (data.constrainedNodeKeys.size === 0) return allocated;
   let current = allocated;
-  let next = prunePass(current, ascendancyId, data);
+  let next = prunePass(current, ascendancyId, data, variantChoices);
   while (next !== current) {
     current = next;
-    next = prunePass(current, ascendancyId, data);
+    next = prunePass(current, ascendancyId, data, variantChoices);
   }
   return current;
 }
@@ -223,13 +260,14 @@ export function pruneConstraintLocked(
 function prunePass(
   allocated: ReadonlySet<string>,
   ascendancyId: string | null,
-  data: Pick<TreeData, 'nodes' | 'nodeBySkillId'>,
+  data: Pick<TreeData, 'nodes' | 'nodeBySkillId' | 'variantEffectHubs'>,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): ReadonlySet<string> {
   let pruned: Set<string> | null = null;
   for (const key of allocated) {
     const constraint = data.nodes[key]?.unlockConstraint;
     if (!constraint) continue;
-    if (isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data)) continue;
+    if (isUnlockConstraintSatisfied(constraint, ascendancyId, allocated, data, variantChoices)) continue;
     pruned ??= new Set(allocated);
     pruned.delete(key);
   }

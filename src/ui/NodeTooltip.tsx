@@ -8,6 +8,7 @@ import { palette, fontDisplay } from './theme';
 import type { TreeNode } from '../data/types';
 import { displayNode } from '../data/classOverrides';
 import { attributeNode } from '../state/attributes';
+import { variantSkillName } from '../state/variantState';
 import { passiveTooltipNode } from '../interaction/passiveEffects';
 import NodeTooltipFrame from './NodeTooltipFrame';
 import InstillingInfo from './InstillingInfo';
@@ -22,6 +23,7 @@ export default function NodeTooltip() {
   const pending = useStore((s) => s.pendingRemoval);
   const allocation = useStore((s) => s.allocation);
   const choices = useStore((s) => s.attributeChoices);
+  const variantChoices = useStore((s) => s.variantChoices);
   const ascendancyId = useStore((s) => s.ascendancyId);
   const className = useStore((s) => s.className);
   const allocationMode = useStore((s) => s.allocationMode);
@@ -38,8 +40,8 @@ export default function NodeTooltip() {
     isAllocated(allocation, data.weaponMasteryAnchorKey);
   const pointerRemoval = hovered?.inputType === 'mouse' || hovered?.inputType === 'pen';
   const proposal = useMemo(() => nodeKey && data && !data.nodes[nodeKey]?.isBlighted && (bucketOf(allocation, nodeKey) === null || (pointerRemoval && !data.nodes[nodeKey]?.isGenericAttribute))
-    ? proposeNodeEdit(nodeKey, data, { allocation, ascendancyId, className, allocationMode }) : null,
-    [nodeKey, data, allocation, ascendancyId, className, allocationMode, pointerRemoval]);
+    ? proposeNodeEdit(nodeKey, data, { allocation, ascendancyId, className, allocationMode, variantChoices }) : null,
+    [nodeKey, data, allocation, ascendancyId, className, allocationMode, variantChoices, pointerRemoval]);
   if (!hovered || !data || pending) return null;
   // Shared-start classes swap a few nodes one-for-one (overridePairs); show
   // the display node for the selected class/ascendancy.
@@ -56,8 +58,12 @@ export default function NodeTooltip() {
     ? pathCost(proposal.next, allocation, data, ascendancyId) : null;
 
   const error = typeof proposal === 'string' ? proposal : proposal?.error;
+  // A variant-choice hub shows its recorded skill once allocated and chosen.
+  const variantSkill = hovered && data && data.variantChoiceHubs.has(hovered.nodeKey) && isAllocated(allocation, hovered.nodeKey)
+    ? variantSkillName(data, hovered.nodeKey, variantChoices[hovered.nodeKey])
+    : null;
   const contents = <>
-    <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} dismissible={isMobile} />
+    <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} variantSkill={variantSkill} dismissible={isMobile} />
     {proposal && typeof proposal !== 'string' && proposal.path.length > 0 &&
       <div className="node-tooltip-note">{pathCost(allocation, proposal.next, data, ascendancyId)}</div>}
     {error && hovered.inputType !== 'keyboard' && <div className="node-tooltip-note">{error}</div>}
@@ -73,7 +79,9 @@ export default function NodeTooltip() {
   );
 }
 
-function NodeTooltipContents({ node, bucket, thirdSet, dismissible }: Readonly<{ node: TreeNode; bucket: AllocationMode | null; thirdSet: boolean; dismissible?: boolean }>) {
+function NodeTooltipContents({ node, bucket, thirdSet, variantSkill, dismissible }: Readonly<{
+  node: TreeNode; bucket: AllocationMode | null; thirdSet: boolean; variantSkill: string | null; dismissible?: boolean;
+}>) {
   const stats = node.stats ?? [];
   return (
     <>
@@ -90,6 +98,14 @@ function NodeTooltipContents({ node, bucket, thirdSet, dismissible }: Readonly<{
             </li>
           ))}
         </ul>
+      )}
+      {variantSkill && (
+        <div style={allocStateStyle}>
+          <div style={allocLineStyle}>
+            <span style={allocLabelStyle}>Skill</span>
+            <span>{variantSkill}</span>
+          </div>
+        </div>
       )}
       {bucket && <AllocationState bucket={bucket} thirdSet={thirdSet} />}
       {node.isBlighted && <InstillingInfo node={node} />}

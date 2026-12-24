@@ -6,6 +6,7 @@ import { LIBRARY_KEY, parseLibrary, parseSnapshot, selectedSnapshot } from './bu
 import type { TreeData } from '../data/types';
 import { buildAllocation } from './allocation';
 import { attributeOptions, parseAttributeChoices, reconcileAttributeChoices } from './attributes';
+import { parseVariantChoices, reconcileVariantChoices } from './variantState';
 
 /** localStorage key for the last saved build. */
 const STORAGE_KEY = 'poe2-tree:last';
@@ -45,6 +46,7 @@ export function readSnapshot(version: string): BuildSnapshot | null {
     ...(s.allocation.set3.size ? { set3: [...s.allocation.set3] } : {}),
     ...(Object.keys(s.attributeChoices).length ? { attributeChoices: s.attributeChoices } : {}),
     ...(s.defaultAttribute ? { defaultAttribute: s.defaultAttribute } : {}),
+    ...(Object.keys(s.variantChoices).length ? { variantChoices: s.variantChoices } : {}),
   };
 }
 
@@ -71,10 +73,16 @@ export function reconcileSnapshot(snap: BuildSnapshot, data: TreeData): Omit<Bui
     (snap.set3 ?? []).filter(exists),
   ), data);
   if (exclusiveAllocationError(normalized, data)) return null;
+  // Parse the skill choices before revalidating: a variant hub's support
+  // passives only survive the cascade when their gates resolve against the
+  // recorded choice. Invalid choices (unknown hub / effect / unallocated hub)
+  // drop, which hides their support passives with them.
+  const variantChoices = reconcileVariantChoices(parseVariantChoices(snap.variantChoices), normalized, data);
   // Removing unavailable nodes can orphan branches or their unlock gates.
   // Use the same fixed-point cascade as edits, preserving legal radius roots.
-  const alloc = revalidateAllocation(normalized, data, snap.className, ascendancyId);
+  const alloc = revalidateAllocation(normalized, data, snap.className, ascendancyId, variantChoices);
   const choices = reconcileAttributeChoices(parseAttributeChoices(snap.attributeChoices), alloc, data, ascendancyId);
+  const finalChoices = reconcileVariantChoices(variantChoices, alloc, data);
   if (multipleChoiceAllocationError(alloc, data) || weaponMasteryAllocationError(alloc, data) ||
     allocationBudgetError(alloc, ascendancyId, data)) return null;
   const defaultAttribute = attributeOptions(data, alloc, ascendancyId).find((option) => option.choice === snap.defaultAttribute)?.choice;
@@ -87,6 +95,7 @@ export function reconcileSnapshot(snap: BuildSnapshot, data: TreeData): Omit<Bui
     ...(alloc.set3.size ? { set3: [...alloc.set3] } : {}),
     ...(Object.keys(choices).length ? { attributeChoices: choices } : {}),
     ...(defaultAttribute ? { defaultAttribute } : {}),
+    ...(Object.keys(finalChoices).length ? { variantChoices: finalChoices } : {}),
   };
 }
 
@@ -170,6 +179,7 @@ export function startPersistence(version: string): () => void {
       s.allocation !== prev.allocation ||
       s.attributeChoices !== prev.attributeChoices ||
       s.defaultAttribute !== prev.defaultAttribute ||
+      s.variantChoices !== prev.variantChoices ||
       s.className !== prev.className ||
       s.ascendancyId !== prev.ascendancyId
     ) {

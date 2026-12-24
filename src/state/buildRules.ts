@@ -1,7 +1,9 @@
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import { frontierKeysFor, isPassivePlaceholder } from '../data/normalize';
 import { hubOfOption, resolveCascade } from '../interaction/pathing';
 import { addKeysToBucket, allAllocated, buildAllocation, exclusiveFor, isAllocated, pruneAllocation, type Allocation } from './allocation';
+
+const NO_CHOICES: VariantChoices = Object.freeze({});
 
 /** Older serializers accepted ascendancy skills in a set bucket. Their
  * ascendancy connection is independent of that set, so safely restore shared.
@@ -68,9 +70,12 @@ export function multipleChoiceAllocationError(allocation: Allocation, data: Tree
 }
 
 /** Constraint gates and radius anchors may themselves disappear in a cascade.
- * Alternate both validations until no more nodes are removed. */
+ * Alternate both validations until no more nodes are removed. `variantChoices`
+ * let variant-effect gates resolve against the recorded skill choices —
+ * switching a hub's choice prunes the old variant's support passives here. */
 export function revalidateAllocation(
   allocation: Allocation, data: TreeData, className: string | null, ascendancyId: string | null,
+  variantChoices: VariantChoices = NO_CHOICES,
 ): Allocation {
   const keep = (bucket: ReadonlySet<string>) => [...bucket].filter((key) => {
     const node = data.nodes[key];
@@ -81,7 +86,7 @@ export function revalidateAllocation(
   let current = buildAllocation(keep(allocation.shared), keep(allocation.set1), keep(allocation.set2), keep(allocation.set3));
   const roots = className ? frontierKeysFor(data, className, ascendancyId) : null;
   for (;;) {
-    const pruned = pruneAllocation(current, ascendancyId, data);
+    const pruned = pruneAllocation(current, ascendancyId, data, variantChoices);
     const next = roots ? resolveCascade(data, pruned, roots, ascendancyId) : pruned;
     if (next.shared.size === current.shared.size && next.set1.size === current.set1.size &&
       next.set2.size === current.set2.size && next.set3.size === current.set3.size) {

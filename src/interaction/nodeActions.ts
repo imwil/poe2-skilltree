@@ -1,4 +1,4 @@
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import { frontierKeysFor, startNodeKeyForClass } from '../data/normalize';
 import { allAllocated, bucketOf, removeKey, type Allocation, type AllocationMode } from '../state/allocation';
 import { allocationBudgetError, countBudgets } from '../state/budgets';
@@ -21,6 +21,9 @@ export interface ProposalState {
   ascendancyId: string | null;
   allocation: Allocation;
   allocationMode: AllocationMode;
+  /** Recorded variant skill choices — variant-effect gates resolve against
+   *  them, so previews match what the store will commit. */
+  variantChoices?: VariantChoices;
 }
 export function proposeNodeEdit(key: string, data: TreeData, state: ProposalState, suppliedPathing?: PathingContext | null): EditProposal | string {
   const node = data.nodes[key];
@@ -42,7 +45,7 @@ export function proposeNodeEdit(key: string, data: TreeData, state: ProposalStat
     if (state.allocationMode !== 'shared' && !mastery && (node.isKeystone || node.isJewelSocket || node.ascendancyId))
       return 'Keystones, jewel sockets, and ascendancy skills must be allocated in Main.';
     const ctx = suppliedPathing ?? buildPathingContext(data, startNodeKeyForClass(state.className, data),
-      state.ascendancyId, frontierKeysFor(data, state.className, state.ascendancyId), state.allocation);
+      state.ascendancyId, frontierKeysFor(data, state.className, state.ascendancyId), state.allocation, state.variantChoices);
     if (ctx.blockedByMode[state.allocationMode].has(key)) return 'This node is restricted by the current class, ascendancy, unlock requirements, or allocation mode.';
     const route = allocationPath(data, ctx, state.allocationMode, key);
     if (!route) return 'No reachable path in this allocation mode. Try Main or the connected weapon set.';
@@ -56,7 +59,7 @@ export function proposeNodeEdit(key: string, data: TreeData, state: ProposalStat
       }
     }
   }
-  next = revalidateAllocation(next, data, state.className, state.ascendancyId);
+  next = revalidateAllocation(next, data, state.className, state.ascendancyId, state.variantChoices);
   const before = allAllocated(state.allocation), after = allAllocated(next);
   const added = [...after].filter((k) => !before.has(k));
   const removed = [...before].filter((k) => !after.has(k));

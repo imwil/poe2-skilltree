@@ -17,6 +17,7 @@ export interface BuildVersionChange {
   snapshot: Omit<BuildSnapshot, 'version'>;
   droppedKeys: string[];
   droppedAttributeChoices: number;
+  droppedVariantChoices: number;
   ascendancyCleared: boolean;
   defaultAttributeCleared: boolean;
 }
@@ -79,17 +80,21 @@ export async function changeBuildVersion(targetVersion: string, {
   const droppedKeys = [...before.shared, ...before.set1, ...before.set2, ...(before.set3 ?? [])].filter((key) => !kept.has(key));
   const droppedAttributeChoices = Object.entries(before.attributeChoices ?? {})
     .filter(([key, choice]) => snapshot.attributeChoices?.[key] !== choice).length;
+  const droppedVariantChoices = Object.entries(before.variantChoices ?? {})
+    .filter(([key, effect]) => snapshot.variantChoices?.[key] !== effect).length;
   const ascendancyCleared = before.ascendancyId !== snapshot.ascendancyId;
   const defaultAttributeCleared = before.defaultAttribute !== snapshot.defaultAttribute;
   const change = {
-    source, targetVersion, snapshot, droppedKeys, droppedAttributeChoices, ascendancyCleared, defaultAttributeCleared,
+    source, targetVersion, snapshot, droppedKeys, droppedAttributeChoices, droppedVariantChoices,
+    ascendancyCleared, defaultAttributeCleared,
   };
-  if (droppedKeys.length || droppedAttributeChoices || ascendancyCleared || defaultAttributeCleared) {
+  if (droppedKeys.length || droppedAttributeChoices || droppedVariantChoices ||
+    ascendancyCleared || defaultAttributeCleared) {
     if (reviewLosses) {
       reviewLosses(change);
       return;
     }
-    if (!globalThis.confirm(`Create a copy for tree ${targetVersion}? Some allocations or attribute choices are unavailable and will be removed. Your original build will be kept.`)) return;
+    if (!globalThis.confirm(`Create a copy for tree ${targetVersion}? Some allocations, attribute choices, or skill choices are unavailable and will be removed. Your original build will be kept.`)) return;
   }
   commitBuildVersionChange(change);
 }

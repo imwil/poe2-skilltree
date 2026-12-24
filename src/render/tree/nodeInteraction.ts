@@ -75,7 +75,10 @@ export function attachNodeInteraction(wrap: Container, nodeKey: string, data: Tr
     if (typeof proposal === 'string') { s.setValidationMessage(proposal); return; }
     const bucket = bucketOf(s.allocation, nodeKey);
     if (bucket) {
+      // An allocated variant hub (Lessons in War) re-opens its skill picker —
+      // switching the skill prunes the old variant's support passives.
       if (data.nodes[nodeKey]?.isGenericAttribute) s.openAttributeEditor({ kind: 'node', nodeKey });
+      else if (data.variantChoiceHubs.has(nodeKey)) s.openVariantEditor(nodeKey);
       else s.requestRemoval(nodeKey, data, touch);
       return;
     }

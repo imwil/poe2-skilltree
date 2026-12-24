@@ -1,4 +1,4 @@
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import { pruneConstraintLocked } from '../data/normalize';
 
 /**
@@ -51,6 +51,9 @@ export const EMPTY_ALLOCATION: Allocation = {
 export function isEmptyAllocation(a: Allocation): boolean {
   return a.shared.size === 0 && a.set1.size === 0 && a.set2.size === 0 && a.set3.size === 0;
 }
+
+/** Shared empty default for optional variant-choice parameters. */
+const EMPTY_CHOICES: VariantChoices = Object.freeze({});
 
 /** Total distinct allocated nodes across all buckets. A key lives in exactly
  *  one bucket, so this is a plain sum (no dedup needed). */
@@ -199,13 +202,14 @@ export function pruneAllocation(
   a: Allocation,
   ascendancyId: string | null,
   data: TreeData,
+  variantChoices: VariantChoices = EMPTY_CHOICES,
 ): Allocation {
   if (data.constrainedNodeKeys.size === 0) return a;
   const union = new Set<string>(a.shared);
   for (const k of a.set1) union.add(k);
   for (const k of a.set2) union.add(k);
   for (const k of a.set3) union.add(k);
-  const pruned = pruneConstraintLocked(union, ascendancyId, data);
+  const pruned = pruneConstraintLocked(union, ascendancyId, data, variantChoices);
   if (pruned.size === union.size) return a; // nothing removed
   const keep = (s: ReadonlySet<string>): Set<string> => {
     const out = new Set<string>();

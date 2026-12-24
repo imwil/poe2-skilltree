@@ -40,6 +40,42 @@ The mechanic was verified against the bundled 1.0.0 export (node 50042 and its
 seven `out` targets) and community references carrying the same per-set wording
 (exiledb, PoE2 wiki, mobalytics) on 2026-12-23.
 
+## Lessons in War and variant skill choices
+
+1.0.0's Duelist1 notable "Lessons in War" (635,
+`AscendancyDuelist1StyleSelection2`) carries `isMultipleChoiceVariant: true`
+with three `variantEffects`: effect ids 19007 / 19993 / 20051 grant "Forge of
+the Molten One", "Tempest of the Snowy Peaks" and "Conduit of the Stormy Seas".
+The display name is `grantedSkill.typeLine` — `name` is empty and the icon is a
+blank gem. Each effect gates four support passives (twelve Duelist1 notables,
+connecting back to the hub, sharing four positions) through an
+`unlockConstraint` that references the effect id. Effect ids are not node keys,
+so those gates fail closed until a skill is chosen: all twelve supports stay
+hidden, unsearchable and unallocatable.
+
+1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only Lessons in War's
+effects gate nodes. Normalization derives `variantChoiceHubs` (hubs whose
+effects gate something — the picker's scope) and `variantEffectHubs`
+(effect id → hub); the other hubs stay ordinary notables, and 0.5.x has neither
+map. The older `isMultipleChoice` + option-node hub (Traditions of Combat)
+keeps its own encoding and rules.
+
+Allocating the hub opens the skill picker with the pending path; choosing a
+skill commits hub and choice as one undoable edit. Clicking the allocated hub
+re-opens the picker (keyboard inspector: "Change skill"), and switching prunes
+the previous variant's allocated supports through the constraint cascade —
+Undo restores them as one unit. A satisfied choice rings the hub and its
+supports like other unlock gates. The choice lives exactly while its hub is
+allocated (commits and loads prune the rest), persists through localStorage
+builds and share links (`vc_<hub>=<effect>` params, snapshots'
+`variantChoices`), and shows on the hub's tooltip once chosen. The GGG
+`.build` format has no field for the choice — allocated supports export by id
+and imply it, while the choice itself survives only in the planner link.
+
+Verified against the bundled 1.0.0 export (hub 635, its three variant effects,
+the twelve gated support nodes) on 2026-12-24; regressions live in
+`tests/variant-choice.test.tsx`.
+
 ## Entwined Realities and radius previews
 
 PoE 2 radius sizes are Small 1000, Medium 1150 and Large 1300, multiplied by

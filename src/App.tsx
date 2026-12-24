@@ -19,6 +19,7 @@ import RemovalConfirmation from './ui/RemovalConfirmation';
 import ValidationToast from './ui/ValidationToast';
 import Attribution from './ui/Attribution';
 import LoadingScreen from './ui/LoadingScreen';
+import VariantDialog from './ui/VariantDialog';
 import { useKeyboardShortcuts } from './ui/useKeyboardShortcuts';
 import { palette, fontBody } from './ui/theme';
 
@@ -26,6 +27,7 @@ export default function App() {
   const status = useStore((s) => s.status);
   const className = useStore((s) => s.className);
   const ascendancyId = useStore((s) => s.ascendancyId);
+  const variantEditor = useStore((s) => s.variantEditor);
   const activeVersion = useStore((s) => s.activeVersion);
   const retryToken = useStore((s) => s.retryToken);
   const setStatus = useStore((s) => s.setStatus);
@@ -179,6 +181,7 @@ export default function App() {
         <RemovalConfirmation />
         <ValidationToast />
         <Attribution />
+        {variantEditor && <VariantDialog key={variantEditor.hubKey} data={status.data} editor={variantEditor} />}
       </>
     );
   }

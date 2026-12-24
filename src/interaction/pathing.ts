@@ -1,4 +1,4 @@
-import type { TreeData, TreeNode } from '../data/types';
+import type { TreeData, TreeNode, VariantChoices } from '../data/types';
 import { computeConstraintHiddenKeys, isPassivePlaceholder } from '../data/normalize';
 import {
   type Allocation,
@@ -138,7 +138,8 @@ function expandFrom(ctx: BfsContext, current: string): boolean {
  *   4. Nodes whose `unlockConstraint` isn't currently satisfied. In 0.5.0 this
  *      is the 200 main-tree nodes gated behind Druid Oracle's "The Unseen
  *      Path" (skill 5571). Without 5571 allocated, they're invisible in-game
- *      and BFS must not route through (or to) them.
+ *      and BFS must not route through (or to) them. Variant effect gates
+ *      (Lessons in War) resolve against the hub's recorded skill choice.
  *
  *  When an ascendancy is selected, that ascendancy's nodes are NOT blocked —
  *  but the main-tree BFS still won't normally reach them unless the data
@@ -156,6 +157,7 @@ export function buildBlockedKeys(
   selectedClassStartKey: string,
   selectedAscendancyId: string | null,
   allocated: ReadonlySet<string>,
+  variantChoices: VariantChoices = EMPTY_CHOICES,
 ): Set<string> {
   const blocked = new Set<string>([ROOT_KEY]);
   for (const startKey of data.startNodeByClassIndex.values()) {
@@ -177,7 +179,7 @@ export function buildBlockedKeys(
     // Instilments and empty export records cannot be allocated.
     if (node.isBlighted || isPassivePlaceholder(node)) blocked.add(key);
   }
-  for (const key of computeConstraintHiddenKeys(data, selectedAscendancyId, allocated)) {
+  for (const key of computeConstraintHiddenKeys(data, selectedAscendancyId, allocated, variantChoices)) {
     blocked.add(key);
   }
   return blocked;
@@ -533,6 +535,7 @@ export function walkAllocated(
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
+const EMPTY_CHOICES: VariantChoices = Object.freeze({});
 
 /** Path Seeker opens an exit into another class's tree. Only its ascendancy
  * can supply the connection into the option. */

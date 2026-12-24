@@ -1,21 +1,22 @@
-import type { TreeData } from '../../data/types';
+import type { TreeData, VariantChoices } from '../../data/types';
 import { buildPathingContext } from '../../interaction/pathingContext';
 import type { Allocation } from '../../state/allocation';
 import type { MountContext } from './types';
 
 /** Recompute the constraint-derived parts of `ctx.pathing` from the latest
- *  allocation. Called on every allocation change because constraints (and the
- *  per-mode block sets) flip when nodes are added or removed. Preserves the
- *  existing `ascendancyId` / `classStartKey` — those only change in
- *  {@link swapContext}. */
+ *  allocation. Called on every allocation or skill-choice change because
+ *  constraints (and the per-mode block sets) flip when nodes are added,
+ *  removed, or a variant hub switches its skill. Preserves the existing
+ *  `ascendancyId` / `classStartKey` — those only change in {@link swapContext}. */
 export function refreshConstraintState(
   ctx: MountContext,
   data: TreeData,
   allocation: Allocation,
+  variantChoices: VariantChoices,
 ): void {
   if (!ctx.pathing) return;
   const { classStartKey, ascendancyId, frontierKeys } = ctx.pathing;
-  ctx.pathing = buildPathingContext(data, classStartKey, ascendancyId, frontierKeys, allocation);
+  ctx.pathing = buildPathingContext(data, classStartKey, ascendancyId, frontierKeys, allocation, variantChoices);
 }
 
 /** Toggle wrap visibility for constraint-locked nodes. Hidden wraps lose all

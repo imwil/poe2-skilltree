@@ -65,7 +65,8 @@ export default function SearchInput({ data, inputRef }: Readonly<SearchInputProp
         return;
       }
       const state = useStore.getState();
-      setSearch(draft, visibleSearchMatches(draft, data, state.className, state.ascendancyId, allAllocated(state.allocation)));
+      setSearch(draft, visibleSearchMatches(draft, data, state.className, state.ascendancyId,
+        allAllocated(state.allocation), state.variantChoices));
     }, DEBOUNCE_MS);
     return () => { globalThis.clearTimeout(timer); };
   }, [draft, query, resetToken, data, matches.length, setSearch]);
@@ -88,7 +89,7 @@ export default function SearchInput({ data, inputRef }: Readonly<SearchInputProp
             globalThis.clearTimeout(pendingTimer.current);
             const state = useStore.getState();
             setSearch(draft, visibleSearchMatches(draft, data,
-              state.className, state.ascendancyId, allAllocated(state.allocation)));
+              state.className, state.ascendancyId, allAllocated(state.allocation), state.variantChoices));
             if (e.altKey) {
               if (useStore.getState().searchCursor < 0) stepSearch(1);
               inspectSearchResult(data);

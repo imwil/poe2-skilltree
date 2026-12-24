@@ -62,11 +62,11 @@ export function swapContext(
   // depend on `allocated` (constraint gates like "The Unseen Path"); applyAll
   // rebuilds them on every allocation change via {@link refreshConstraintState}.
   const classStartKey = startNodeKeyForClass(className, data);
-  const { allocation } = useStore.getState();
+  const { allocation, variantChoices } = useStore.getState();
   const frontierKeys = new Set<string>([classStartKey]);
   const ascStartKey = findAscendancyStartKey(data, ascendancyId);
   if (ascStartKey) frontierKeys.add(ascStartKey);
-  ctx.pathing = buildPathingContext(data, classStartKey, ascendancyId, frontierKeys, allocation);
+  ctx.pathing = buildPathingContext(data, classStartKey, ascendancyId, frontierKeys, allocation, variantChoices);
 
   if (ctx.backdropLayer) drawCentralBackdrop(ctx.backdropLayer, atlases, data, className, ascendancyId);
   if (ctx.mainCircleLayer) drawMainCircle(ctx.mainCircleLayer, atlases, data, className);

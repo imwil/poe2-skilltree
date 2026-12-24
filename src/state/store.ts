@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { visibleSearchMatches } from '../interaction/search';
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import type { AtlasBundle } from '../render/atlas';
 import { attributeOptions, choicesForAllocation, isAttributeChoice, parseAttributeChoices, reconcileAttributeChoices,
   type AttributeChoice, type AttributeChoices } from './attributes';
@@ -9,6 +9,9 @@ import { allocationBudgetError } from './budgets';
 import { allAllocated, isAllocated, buildAllocation } from './allocation';
 import { createAttributeState, type AttributeState } from './attributeState';
 export type { AttributeEditor } from './attributeState';
+import { createVariantState, type VariantState, findUncchosenVariantHub,
+  parseVariantChoices, pruneVariantChoices, reconcileVariantChoices } from './variantState';
+export type { VariantEditor } from './variantState';
 import { pushHistory, type BuildEdit } from './buildHistory';
 import { createNodeActionState, type NodeActionState } from './nodeActionState';
 import {
@@ -57,9 +60,13 @@ export interface BuildSnapshot {
   set3?: string[];
   attributeChoices?: AttributeChoices;
   defaultAttribute?: AttributeChoice;
+  /** Recorded variant skill choices (hub key → effect id) — present only for
+   *  builds using a variant-choice hub like Lessons in War. Absent in older
+   *  saves and 0.5.x builds. */
+  variantChoices?: VariantChoices;
 }
 
-export interface AppState extends AttributeState, NodeActionState {
+export interface AppState extends AttributeState, NodeActionState, VariantState {
   status: LoadStatus;
   /** Which export version the App is currently loading or has loaded. Distinct
    *  from `status` so the version dropdown can read it independently of
@@ -153,11 +160,18 @@ export interface AppState extends AttributeState, NodeActionState {
   setWeaponSetsEnabled: (enabled: boolean) => void;
 
   /** Revalidate and commit an allocation edit, retaining the previous immutable
-   *  snapshot in history. Reject edits that lose a needed budget bonus. */
-  commitAllocation: (next: Allocation, data?: TreeData) => void;
+   *  snapshot in history. Reject edits that lose a needed budget bonus.
+   *  `variantChoices` overrides the recorded choices for this commit (a skill
+   *  switch); choices for hubs that leave the allocation are pruned. */
+  commitAllocation: (next: Allocation, data?: TreeData, variantChoices?: VariantChoices) => void;
   /** Allocation entry point used by the renderer. Returns true if committed,
-   *  false if rejected by a budget (bumps the matching rejectionTick). */
-  tryAllocate: (next: Allocation, data: TreeData) => boolean;
+   *  false if rejected by a budget (bumps the matching rejectionTick) or if a
+   *  freshly allocated variant-choice hub opens the skill picker instead
+   *  (see `variantEditor` — the pending path commits once the skill is chosen).
+   *  `variantChoiceOverride` records a hub choice as part of this commit —
+   *  used by the picker's pending flow so undo history keeps the pre-choice
+   *  allocation + choices as one unit. */
+  tryAllocate: (next: Allocation, data: TreeData, variantChoiceOverride?: VariantChoices) => boolean;
   /** Wipe all allocation buckets. Keeps class/ascendancy and the edit mode.
    *  Pushes the previous allocation to undo. */
   resetAllocation: () => void;
@@ -186,6 +200,7 @@ export interface AppState extends AttributeState, NodeActionState {
 export const useStore = create<AppState>()((set, get, api) => ({
   ...createAttributeState(set, get, api),
   ...createNodeActionState(set, get, api),
+  ...createVariantState(set, get, api),
   status: { kind: 'idle' },
   activeVersion: null,
   pendingVersionMigration: null,
@@ -218,12 +233,13 @@ export const useStore = create<AppState>()((set, get, api) => ({
     attributeChoices: reconcileAttributeChoices(s.attributeChoices, s.allocation, status.data, s.ascendancyId),
     defaultAttribute: attributeOptions(status.data, s.allocation, s.ascendancyId)
       .some((option) => option.choice === s.defaultAttribute) ? s.defaultAttribute : null,
-    attributeEditor: null, past: [], future: [],
-  } : { status, attributeEditor: null }),
+    variantChoices: reconcileVariantChoices(s.variantChoices, s.allocation, status.data),
+    attributeEditor: null, variantEditor: null, past: [], future: [],
+  } : { status, attributeEditor: null, variantEditor: null }),
   setActiveVersion: (v, migration) => set({
     activeVersion: v,
     pendingVersionMigration: migration ? { version: v, snapshot: migration } : null,
-    attributeEditor: null,
+    attributeEditor: null, variantEditor: null,
   }),
   clearPendingVersionMigration: () => set({ pendingVersionMigration: null }),
   retry: () => set((s) => ({ retryToken: s.retryToken + 1, status: { kind: 'idle' } })),
@@ -240,6 +256,8 @@ export const useStore = create<AppState>()((set, get, api) => ({
       allocation: EMPTY_ALLOCATION,
       attributeChoices: {},
       attributeEditor: null,
+      variantChoices: {},
+      variantEditor: null,
       defaultAttribute: s.defaultAttribute && ['strength', 'dexterity', 'intelligence'].includes(s.defaultAttribute) ? s.defaultAttribute : null,
       past: [],
       future: [],
@@ -257,7 +275,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
     const data = s.status.kind === 'ready' ? s.status.data : null;
     if (data && id && !data.classes.find((cls) => cls.name === s.className)?.ascendancies
       .some((asc) => asc.id === id && data.playableAscendancyIds.has(id))) return s;
-    const allocation = data ? revalidateAllocation(s.allocation, data, s.className, id) : EMPTY_ALLOCATION;
+    const allocation = data ? revalidateAllocation(s.allocation, data, s.className, id, s.variantChoices) : EMPTY_ALLOCATION;
     const error = data ? allocationBudgetError(allocation, id, data) : null;
     if (error) return { validationMessage: error.message, [error.tick]: s[error.tick] + 1 };
     return {
@@ -265,7 +283,8 @@ export const useStore = create<AppState>()((set, get, api) => ({
       attributeChoices: data ? reconcileAttributeChoices(s.attributeChoices, allocation, data, id) : {},
       defaultAttribute: data && !attributeOptions(data, allocation, id)
         .some((option) => option.choice === s.defaultAttribute) ? null : s.defaultAttribute,
-      attributeEditor: null, previewPath: null, validationMessage: null,
+      variantChoices: data ? pruneVariantChoices(s.variantChoices, allocation, data) : {},
+      attributeEditor: null, variantEditor: null, previewPath: null, validationMessage: null,
       past: [], future: [], searchQuery: '', searchMatches: [], searchCursor: -1, preSearchCamera: null,
       searchResetToken: s.searchResetToken + 1,
     };
@@ -297,12 +316,13 @@ export const useStore = create<AppState>()((set, get, api) => ({
     ? { weaponSetsEnabled: true }
     : { weaponSetsEnabled: false, allocationMode: 'shared', previewPath: null }),
 
-  commitAllocation: (next, suppliedData) => set((s) => {
+  commitAllocation: (next, suppliedData, suppliedChoices) => set((s) => {
     const data = suppliedData ?? (s.status.kind === 'ready' ? s.status.data : null);
+    const variantChoices = suppliedChoices ?? s.variantChoices;
     if (data) {
       const invalid = exclusiveAllocationError(next, data) ?? weaponMasteryAllocationError(next, data);
       if (invalid) return { validationMessage: invalid };
-      next = revalidateAllocation(next, data, s.className, s.ascendancyId);
+      next = revalidateAllocation(next, data, s.className, s.ascendancyId, variantChoices);
       const choiceError = multipleChoiceAllocationError(next, data);
       if (choiceError) return { validationMessage: choiceError };
       const error = allocationBudgetError(next, s.ascendancyId, data);
@@ -314,16 +334,21 @@ export const useStore = create<AppState>()((set, get, api) => ({
       .some((option) => option.choice === s.defaultAttribute) ? null : s.defaultAttribute;
     return {
       allocation: next, attributeChoices: choices, defaultAttribute,
-      past: pushHistory(s.past, s), future: [], previewPath: null, attributeEditor: null,
+      variantChoices: data ? pruneVariantChoices(variantChoices, next, data) : s.variantChoices,
+      past: pushHistory(s.past, s), future: [], previewPath: null,
+      attributeEditor: null, variantEditor: null,
       validationMessage: null,
     };
   }),
 
-  tryAllocate: (next, data) => {
+  tryAllocate: (next, data, variantChoiceOverride) => {
     const s = get();
     const invalid = exclusiveAllocationError(next, data) ?? weaponMasteryAllocationError(next, data);
     if (invalid) { set({ validationMessage: invalid }); return false; }
-    const pruned = revalidateAllocation(next, data, s.className, s.ascendancyId);
+    // The picker's pending flow commits with its choice already recorded, so
+    // the hub must not re-open the picker for this same commit.
+    const choices = variantChoiceOverride ? { ...s.variantChoices, ...variantChoiceOverride } : s.variantChoices;
+    const pruned = revalidateAllocation(next, data, s.className, s.ascendancyId, choices);
     const choiceError = multipleChoiceAllocationError(pruned, data);
     if (choiceError) { set({ validationMessage: choiceError }); return false; }
     const error = allocationBudgetError(pruned, s.ascendancyId, data);
@@ -331,12 +356,23 @@ export const useStore = create<AppState>()((set, get, api) => ({
       set({ validationMessage: error.message, [error.tick]: s[error.tick] + 1 });
       return false;
     }
-    if (!attributeOptions(data, pruned, s.ascendancyId).some((option) => option.choice === s.defaultAttribute) &&
-      [...allAllocated(pruned)].some((key) => data.nodes[key]?.isGenericAttribute && !isAllocated(s.allocation, key))) {
-      set({ attributeEditor: { kind: 'default', pending: pruned }, hovered: null, previewPath: null });
+    // A freshly allocated variant hub (Lessons in War) opens the skill picker
+    // instead of committing — the pending path commits once the skill is chosen.
+    const variantHub = findUncchosenVariantHub(data, s.allocation, pruned, choices);
+    if (variantHub) {
+      set({ variantEditor: { hubKey: variantHub, pending: pruned }, hovered: null, previewPath: null });
       return false;
     }
-    s.commitAllocation(pruned, data);
+    if (!attributeOptions(data, pruned, s.ascendancyId).some((option) => option.choice === s.defaultAttribute) &&
+      [...allAllocated(pruned)].some((key) => data.nodes[key]?.isGenericAttribute && !isAllocated(s.allocation, key))) {
+      // The picker's retry re-enters tryAllocate without the override, so a
+      // pending skill choice must survive this interception — otherwise the
+      // variant picker would reopen for the same path.
+      set({ attributeEditor: { kind: 'default', pending: pruned }, hovered: null, previewPath: null,
+        ...(variantChoiceOverride ? { variantChoices: choices } : {}) });
+      return false;
+    }
+    s.commitAllocation(pruned, data, choices);
     return true;
   },
 
@@ -344,6 +380,8 @@ export const useStore = create<AppState>()((set, get, api) => ({
     allocation: EMPTY_ALLOCATION,
     attributeChoices: {},
     attributeEditor: null,
+    variantChoices: {},
+    variantEditor: null,
     defaultAttribute: s.defaultAttribute && ['strength', 'dexterity', 'intelligence'].includes(s.defaultAttribute) ? s.defaultAttribute : null,
     past: isEmptyAllocation(s.allocation) ? s.past : pushHistory(s.past, s),
     future: [],
@@ -358,9 +396,11 @@ export const useStore = create<AppState>()((set, get, api) => ({
       attributeChoices: prev.attributeChoices,
       defaultAttribute: s.status.kind === 'ready' && !attributeOptions(s.status.data, prev.allocation, s.ascendancyId)
         .some((option) => option.choice === s.defaultAttribute) ? null : s.defaultAttribute,
+      variantChoices: prev.variantChoices,
       attributeEditor: null,
+      variantEditor: null,
       past: s.past.slice(0, -1),
-      future: [...s.future, { allocation: s.allocation, attributeChoices: s.attributeChoices }],
+      future: [...s.future, { allocation: s.allocation, attributeChoices: s.attributeChoices, variantChoices: s.variantChoices }],
       previewPath: null,
     };
   }),
@@ -373,7 +413,9 @@ export const useStore = create<AppState>()((set, get, api) => ({
       attributeChoices: next.attributeChoices,
       defaultAttribute: s.status.kind === 'ready' && !attributeOptions(s.status.data, next.allocation, s.ascendancyId)
         .some((option) => option.choice === s.defaultAttribute) ? null : s.defaultAttribute,
+      variantChoices: next.variantChoices,
       attributeEditor: null,
+      variantEditor: null,
       past: pushHistory(s.past, s),
       future: s.future.slice(0, -1),
       previewPath: null,
@@ -413,6 +455,9 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
   loadSnapshot: (snap) => set((s) => {
     let allocation = buildAllocation(snap.shared, snap.set1, snap.set2, snap.set3);
+    // Parse the choices first: revalidation needs them to keep a variant hub's
+    // support passives — their gates only resolve against the recorded choice.
+    const parsedChoices = parseVariantChoices(snap.variantChoices);
     if (s.status.kind === 'ready') {
       const data = s.status.data;
       const cls = data.classes.find((entry, index) => entry.name === snap.className && data.playableClassIndices.includes(index));
@@ -422,7 +467,7 @@ export const useStore = create<AppState>()((set, get, api) => ({
       allocation = shareAscendancyAllocation(allocation, data);
       const exclusive = exclusiveAllocationError(allocation, data);
       if (exclusive) return { validationMessage: exclusive };
-      allocation = revalidateAllocation(allocation, data, snap.className, snap.ascendancyId);
+      allocation = revalidateAllocation(allocation, data, snap.className, snap.ascendancyId, parsedChoices);
       const invalid = multipleChoiceAllocationError(allocation, data) ?? weaponMasteryAllocationError(allocation, data) ??
         allocationBudgetError(allocation, snap.ascendancyId, data)?.message;
       if (invalid) return { validationMessage: invalid };
@@ -439,7 +484,11 @@ export const useStore = create<AppState>()((set, get, api) => ({
       defaultAttribute: isAttributeChoice(snap.defaultAttribute) && (s.status.kind !== 'ready' ||
         attributeOptions(s.status.data, allocation, snap.ascendancyId).some((option) => option.choice === snap.defaultAttribute))
         ? snap.defaultAttribute : null,
+      variantChoices: s.status.kind === 'ready'
+        ? reconcileVariantChoices(parsedChoices, allocation, s.status.data)
+        : parsedChoices,
       attributeEditor: null,
+      variantEditor: null,
       allocation,
       // Reveal the sets UI only when the loaded build actually uses sets.
       weaponSetsEnabled: allocation.set1.size > 0 || allocation.set2.size > 0 || allocation.set3.size > 0,
@@ -450,8 +499,10 @@ export const useStore = create<AppState>()((set, get, api) => ({
 
 // Invalidate inspection synchronously even when edits originate outside the canvas.
 useStore.subscribe((s, prev) => {
-  if (s.allocation !== prev.allocation && s.searchQuery.trim() && s.status.kind === 'ready') {
-    const matches = visibleSearchMatches(s.searchQuery, s.status.data, s.className, s.ascendancyId, allAllocated(s.allocation));
+  if ((s.allocation !== prev.allocation || s.variantChoices !== prev.variantChoices) &&
+    s.searchQuery.trim() && s.status.kind === 'ready') {
+    const matches = visibleSearchMatches(s.searchQuery, s.status.data, s.className, s.ascendancyId,
+      allAllocated(s.allocation), s.variantChoices);
     if (matches.length !== s.searchMatches.length || matches.some((key, i) => key !== s.searchMatches[i])) {
       s.setSearch(s.searchQuery, matches);
     }
@@ -459,12 +510,15 @@ useStore.subscribe((s, prev) => {
   const buildChanged = s.allocation !== prev.allocation || s.allocationMode !== prev.allocationMode ||
     s.className !== prev.className || s.ascendancyId !== prev.ascendancyId ||
     s.activeVersion !== prev.activeVersion || s.status !== prev.status ||
-    s.weaponSetsEnabled !== prev.weaponSetsEnabled;
+    s.weaponSetsEnabled !== prev.weaponSetsEnabled || s.variantChoices !== prev.variantChoices;
   if (buildChanged || s.attributeChoices !== prev.attributeChoices || s.defaultAttribute !== prev.defaultAttribute ||
     s.searchQuery !== prev.searchQuery || s.searchCursor !== prev.searchCursor) {
     if (s.hovered || s.previewPath || s.pendingRemoval || s.attributeRemovalPreview) s.dismissInspection();
     // Choosing a default inside its picker is intentional. Keep the settings
     // flow available for applying that default to existing unspecified nodes.
     if (buildChanged && s.attributeEditor && s.attributeEditor === prev.attributeEditor) s.openAttributeEditor(null);
+    // A skill switch closes its own picker; a build change that drops the hub
+    // (cascade, reset) invalidates an open picker for it.
+    if (buildChanged && s.variantEditor && s.variantEditor === prev.variantEditor) s.closeVariantEditor();
   }
 });

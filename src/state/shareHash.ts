@@ -1,4 +1,4 @@
-import type { TreeData } from '../data/types';
+import type { TreeData, VariantChoices } from '../data/types';
 import type { BuildSnapshot } from './store';
 import { reconcileSnapshot } from './persistence';
 import { ATTRIBUTE_CHOICES, isAttributeChoice,
@@ -24,6 +24,8 @@ import { ATTRIBUTE_CHOICES, isAttributeChoice,
  *   ws  active weapon set (1, 2 or 3), omitted when 1
  *   at_<choice>  node keys for each chosen attribute bonus (same encoding)
  *   ad  default bonus for future attribute allocations, omitted when unspecified
+ *   vc_<hub>=<effect>  recorded skill choice for a variant-choice hub (Lessons
+ *       in War), one param per hub; omitted when nothing is chosen
  *
  * Backward compatibility: pre-weapon-set links carry only `n=` (the full
  * allocation). Those decode as shared-only — `n` → shared, `w1`/`w2` empty,
@@ -47,6 +49,9 @@ export interface ShareHashRaw {
   set3Keys?: string[];
   attributeChoices?: AttributeChoices;
   defaultAttribute?: AttributeChoice;
+  /** Recorded variant skill choices (hub key → effect id) — absent on links
+   *  without a variant hub choice. */
+  variantChoices?: VariantChoices;
 }
 
 export function encodeShareHash(s: Readonly<ShareHashRaw>): string {
@@ -64,6 +69,9 @@ export function encodeShareHash(s: Readonly<ShareHashRaw>): string {
     if (keys.length) parts.push(`at_${choice}=${encodeNodeKeys(keys)}`);
   }
   if (s.defaultAttribute) parts.push(`ad=${s.defaultAttribute}`);
+  for (const [hub, effect] of Object.entries(s.variantChoices ?? {})) {
+    if (/^\d+$/.test(hub) && Number.isInteger(effect) && effect >= 0) parts.push(`vc_${hub}=${effect}`);
+  }
   return `#${parts.join('&')}`;
 }
 
@@ -81,6 +89,12 @@ export function decodeShareHash(hash: string): ShareHashRaw | null {
     decodeNodeKeys(params.get(`at_${choice}`) ?? '').map((key) => [key, choice])));
   const defaultAttribute = params.get('ad');
   const set3Keys = decodeNodeKeys(params.get('w3') ?? '');
+  const variantChoices: Record<string, number> = {};
+  for (const [key, value] of params) {
+    if (!key.startsWith('vc_')) continue;
+    const hub = key.slice(3);
+    if (/^\d+$/.test(hub) && /^\d+$/.test(value)) variantChoices[hub] = Number(value);
+  }
   return {
     version,
     className,
@@ -91,6 +105,7 @@ export function decodeShareHash(hash: string): ShareHashRaw | null {
     ...(set3Keys.length ? { set3Keys } : {}),
     ...(Object.keys(choices).length ? { attributeChoices: choices } : {}),
     ...(isAttributeChoice(defaultAttribute) ? { defaultAttribute } : {}),
+    ...(Object.keys(variantChoices).length ? { variantChoices } : {}),
   };
 }
 
@@ -107,6 +122,7 @@ export function reconcileShareHash(
     version: raw.version, className: raw.className, ascendancyId: raw.ascendancyId,
     shared: raw.sharedKeys, set1: raw.set1Keys, set2: raw.set2Keys, set3: raw.set3Keys ?? [],
     attributeChoices: raw.attributeChoices, defaultAttribute: raw.defaultAttribute,
+    variantChoices: raw.variantChoices,
   }, data);
 }
 

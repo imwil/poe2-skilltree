@@ -39,6 +39,13 @@ The 1.0.0 export introduces a significant structural change:
 4. **Node `out`/`in` arrays retained**: The `out` and `in` arrays remain as the
    authoritative list of outgoing and incoming node connections.
 
+5. **`isMultipleChoiceVariant` / `variantEffects` added**: 15 ascendancy
+   notables carry a new variant-selection encoding — `isMultipleChoiceVariant:
+   true` plus a `variantEffects[]` array (an `effect` id and the full
+   `grantedSkill` record). Distinct from the old `isMultipleChoice` + option-node
+   hubs (34566). Only "Lessons in War" (635) has effects that gate other nodes;
+   see [passive tree effects](passive-tree-effects.md).
+
 ### Compatibility changes
 
 The application adapters were updated to handle the new structure:
@@ -85,6 +92,19 @@ are legitimate game changes, not adapter bugs:
   [weapon-set support](weapon-set-support.md) and
   [passive tree effects](passive-tree-effects.md); regressions live in
   `tests/weapon-masteries.test.ts`.
+- **Lessons in War (635, Duelist1) grants a choice of three warband skills.**
+  The notable carries `isMultipleChoiceVariant` with three `variantEffects`
+  (effects 19007/19993/20051 → "Forge of the Molten One", "Tempest of the
+  Snowy Peaks", "Conduit of the Stormy Seas"; display name is
+  `grantedSkill.typeLine`). Each effect gates four support passives through
+  `unlockConstraint` (twelve Duelist1 notables connecting back to the hub);
+  effect ids are not node keys, so the gates fail closed until a skill is
+  chosen. 1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only this hub's
+  effects gate nodes — normalization derives `variantChoiceHubs` /
+  `variantEffectHubs` and the rest stay ordinary notables. The mechanic is
+  absent from 0.5.x exports. See
+  [passive tree effects](passive-tree-effects.md); regressions live in
+  `tests/variant-choice.test.tsx`.
 
 Implemented across every bundled version (the mechanic exists in 0.5.x too):
 **class/ascendancy display overrides**. Shared-start classes show different

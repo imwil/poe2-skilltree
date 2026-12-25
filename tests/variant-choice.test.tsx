@@ -12,6 +12,7 @@ import { visibleSearchMatches } from '../src/interaction/search';
 import { createGggBuild } from '../src/state/gggBuild';
 import { reconcileSnapshot } from '../src/state/persistence';
 import { useStore, type AppState } from '../src/state/store';
+import { variantSkillName } from '../src/state/variantState';
 import { decodeShareHash, encodeShareHash, reconcileShareHash } from '../src/state/shareHash';
 import NodeTooltip from '../src/ui/NodeTooltip';
 import VariantDialog from '../src/ui/VariantDialog';
@@ -40,15 +41,17 @@ function ready(data: TreeData, className: string, ascendancyId: string | null) {
   return useStore.getState();
 }
 
-/** Synthetic tree shaped like the Lessons in War export: a variant hub
- *  ('12') off the ascendancy start with three skills, twelve support passives
- *  gated by the hub's variant effects — four per skill, matching the real
- *  export's overlapping positions — plus four blank "Warband:" placeholder
- *  dead ends off the hub's out-edges, and `skillOverrides` rows for the three
- *  effects carrying the warband display swap. '30' is a variant hub whose
- *  effects gate nothing, so it must stay out of the picker's scope. */
+/** Synthetic tree shaped like the export's variant hubs: a gating hub ('12',
+ *  Lessons in War) off the ascendancy start with three granted-skill effects,
+ *  twelve support passives gated by its effects — four per skill, matching the
+ *  real export's overlapping positions — plus four blank "Warband:" placeholder
+ *  dead ends off the hub's out-edges, and `skillOverrides` rows carrying the
+ *  display swap. '30' mirrors Defensive Styles: stat-only effects with no
+ *  gating, named by their `skillOverrides` rows. '40' is a variant hub offering
+ *  no skills, so it stays out of the picker's scope. */
 function variantTree(): TreeData {
   const effects = [100, 200, 300];
+  const styleEffects = [400, 401];
   const supports: Record<string, Partial<TreeNode>> = {};
   keys(13, 12).forEach((key, i) => {
     supports[key] = {
@@ -66,9 +69,9 @@ function variantTree(): TreeData {
     };
   });
   return makeTree({
-    // '30' hangs off the ascendancy start so it stays reachable without any
-    // allocation — it only exercises the derivation / reconcile drops.
-    '10': { out: ['11', '12', '30'] },
+    // '30' and '40' hang off the ascendancy start so they stay reachable
+    // without any allocation.
+    '10': { out: ['11', '12', '30', '40'] },
     '12': {
       name: 'Lessons in War', ascendancyId: 'Witch1', isNotable: true,
       isMultipleChoiceVariant: true,
@@ -80,30 +83,53 @@ function variantTree(): TreeData {
       in: ['10', ...keys(13, 12)], out: keys(31, 4), x: 0, y: 0,
     },
     '30': {
-      name: 'Inert Variant Hub', ascendancyId: 'Witch1',
+      name: 'Defensive Styles', ascendancyId: 'Witch1', isNotable: true,
       isMultipleChoiceVariant: true,
-      variantEffects: [{ effect: 400, grantedSkill: { typeLine: 'Inert Skill' } }],
+      variantEffects: styleEffects.map((effect) => ({ effect, stats: [`Style ${effect} stat`] })),
       in: ['10'], x: 200, y: 0,
+    },
+    '40': {
+      name: 'Empty Variant Hub', ascendancyId: 'Witch1',
+      isMultipleChoiceVariant: true, variantEffects: [],
+      in: ['10'], x: 300, y: 0,
     },
     ...supports,
     ...placeholders,
   }, {
-    skillOverrides: Object.fromEntries(effects.map((effect, i) => [String(effect), {
-      name: `Warband ${String.fromCharCode(65 + i)}`,
-      icon: `Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsWarbandChoice${String.fromCharCode(65 + i)}.png`,
-      stats: [`Grants Skill: <underline>{Skill ${String.fromCharCode(65 + i)}}`],
-      flavourText: [`Flavour ${String.fromCharCode(65 + i)} first line`, `Flavour ${String.fromCharCode(65 + i)} second line`],
-      isNotable: true,
-    }])),
+    skillOverrides: {
+      ...Object.fromEntries(effects.map((effect, i) => [String(effect), {
+        name: `Warband ${String.fromCharCode(65 + i)}`,
+        icon: `Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsWarbandChoice${String.fromCharCode(65 + i)}.png`,
+        stats: [`Grants Skill: <underline>{Skill ${String.fromCharCode(65 + i)}}`],
+        flavourText: [`Flavour ${String.fromCharCode(65 + i)} first line`, `Flavour ${String.fromCharCode(65 + i)} second line`],
+        isNotable: true,
+      }])),
+      ...Object.fromEntries(styleEffects.map((effect, i) => [String(effect), {
+        name: `Style ${String.fromCharCode(65 + i)}`,
+        icon: `Art/2DArt/SkillIcons/passives/MasterAtArms/MasterAtArmsStyle${String.fromCharCode(65 + i)}.png`,
+        stats: [`Style ${String.fromCharCode(65 + i)} stat`],
+        flavourText: [`Style ${String.fromCharCode(65 + i)} flavour`],
+        isNotable: true,
+      }])),
+    },
   });
 }
 
 describe('variant-choice derivation', () => {
-  it('derives choice hubs only where variant effects gate nodes', () => {
+  it('derives every hub offering skills as a choice hub, gating or not', () => {
     const data = variantTree();
-    expect([...data.variantChoiceHubs]).toEqual(['12']);
+    expect([...data.variantChoiceHubs]).toEqual(['12', '30']);
+    expect(data.variantChoiceHubs.has('40')).toBe(false); // offers no skills
     expect(data.variantEffectHubs.get(100)).toBe('12');
-    expect(data.variantEffectHubs.get(400)).toBe('30'); // mapped, but not a picker hub
+    expect(data.variantEffectHubs.get(400)).toBe('30'); // stat-only effect still maps
+  });
+
+  it('resolves option names from granted skills or override rows', () => {
+    const data = variantTree();
+    expect(variantSkillName(data, '12', 100)).toBe('Skill A'); // grantedSkill.typeLine
+    expect(variantSkillName(data, '30', 400)).toBe('Style A'); // override name, no grantedSkill
+    expect(variantSkillName(data, '30', 999)).toBeNull();      // effect the hub doesn't offer
+    expect(variantSkillName(data, '12', undefined)).toBeNull();
   });
 
   it('hides every gated support without a choice, then only the chosen skill’s', () => {
@@ -145,9 +171,13 @@ describe('variant-choice derivation', () => {
     expect(chosen.x).toBe(base.x);
     expect(chosen.out).toBe(base.out);
     expect(chosen.skill).toBe(base.skill);
-    // Unknown effects and inert hubs keep the base display.
+    // An unknown effect keeps the base display; a stat-only hub swaps to its
+    // override row just like a granted-skill hub.
     expect(displayNode(data, '12', 'Witch', 'Witch1', { '12': 999 })).toBe(base);
-    expect(displayNode(data, '30', 'Witch', 'Witch1', { '30': 400 })).toBe(data.nodes['30']);
+    const style = displayNode(data, '30', 'Witch', 'Witch1', { '30': 400 })!;
+    expect(style.name).toBe('Style A');
+    expect(style.stats).toEqual(['Style A stat']);
+    expect(displayNode(data, '30', 'Witch', 'Witch1', { '30': 999 })).toBe(data.nodes['30']);
   });
 
   it('blocks unchosen supports from pathing and search', () => {
@@ -237,11 +267,12 @@ describe('variant-choice editing', () => {
     expect(useStore.getState().variantEditor?.hubKey).toBe('12');
   });
 
-  it('ignores choices for unknown hubs, invalid effects, and inert hubs', () => {
+  it('ignores choices for non-hubs, skill-less hubs and invalid effects', () => {
     const data = variantTree();
     const state = ready(data, 'Witch', 'Witch1');
     state.tryAllocate(buildAllocation(['12'], [], []), data);
-    state.chooseVariant('30', 400);   // not a choice hub → ignored
+    state.chooseVariant('13', 100);   // not a variant hub → ignored
+    state.chooseVariant('40', 400);   // variant hub offering no skills → ignored
     state.chooseVariant('12', 999);   // effect the hub doesn't offer → ignored
     expect(useStore.getState().variantChoices).toEqual({});
     expect(useStore.getState().allocation.shared.size).toBe(0);
@@ -252,11 +283,31 @@ describe('variant-choice editing', () => {
     expect(useStore.getState().allocation.shared.has('12')).toBe(true);
   });
 
+  it('picks, switches and undoes a hub whose effects gate nothing', () => {
+    const data = variantTree();
+    const state = ready(data, 'Witch', 'Witch1');
+    state.tryAllocate(buildAllocation(['30'], [], []), data);
+    expect(useStore.getState().variantEditor?.hubKey).toBe('30');
+    state.chooseVariant('30', 400);
+    expect(useStore.getState().variantChoices).toEqual({ '30': 400 });
+    expect(useStore.getState().allocation.shared.has('30')).toBe(true);
+    // Switching a non-gating hub just replaces the choice — nothing to prune.
+    state.chooseVariant('30', 401);
+    expect(useStore.getState().variantChoices).toEqual({ '30': 401 });
+    expect(useStore.getState().allocation.shared.has('30')).toBe(true);
+    state.undo();
+    expect(useStore.getState().variantChoices).toEqual({ '30': 400 });
+  });
+
   it('opens and closes the picker only for choice hubs', () => {
     const data = variantTree();
     ready(data, 'Witch', 'Witch1');
-    useStore.getState().openVariantEditor('30');
+    useStore.getState().openVariantEditor('13'); // not a variant hub
     expect(useStore.getState().variantEditor).toBeNull();
+    useStore.getState().openVariantEditor('40'); // offers no skills
+    expect(useStore.getState().variantEditor).toBeNull();
+    useStore.getState().openVariantEditor('30'); // stat-only hub opens too
+    expect(useStore.getState().variantEditor).toEqual({ hubKey: '30' });
     useStore.getState().openVariantEditor('12');
     expect(useStore.getState().variantEditor).toEqual({ hubKey: '12' });
     useStore.getState().closeVariantEditor();
@@ -280,9 +331,9 @@ describe('variant-choice serialization', () => {
     expect(reconcileSnapshot({ ...base, shared: [], variantChoices: { '12': 100 } }, data)).toEqual({
       className: 'Witch', ascendancyId: 'Witch1', shared: [], set1: [], set2: [],
     });
-    // Choice for a hub that needs none drops.
-    expect(reconcileSnapshot({ ...base, shared: ['12', '30'], variantChoices: { '30': 400 } }, data)).toEqual({
-      className: 'Witch', ascendancyId: 'Witch1', shared: ['12', '30'], set1: [], set2: [],
+    // Choice for a hub offering no skills drops.
+    expect(reconcileSnapshot({ ...base, shared: ['12', '40'], variantChoices: { '40': 400 } }, data)).toEqual({
+      className: 'Witch', ascendancyId: 'Witch1', shared: ['12', '40'], set1: [], set2: [],
     });
   });
 
@@ -325,7 +376,9 @@ describe('Lessons in War in export 1.0.0', () => {
   const placeholders = ['36093', '2714', '56149', '65349'];
 
   it('derives the hub, its three effects, and the twelve gated supports', () => {
-    expect([...data.variantChoiceHubs]).toEqual([hub]);
+    // Every variant hub offering skills is a choice hub — 15 in 1.0.0.
+    expect(data.variantChoiceHubs.size).toBe(15);
+    expect(data.variantChoiceHubs.has(hub)).toBe(true);
     expect(data.variantEffectHubs.get(19007)).toBe(hub);
     expect(data.variantEffectHubs.get(19993)).toBe(hub);
     expect(data.variantEffectHubs.get(20051)).toBe(hub);
@@ -468,6 +521,75 @@ describe('Lessons in War in export 1.0.0', () => {
   });
 });
 
+describe('Defensive Styles and the shared picker in export 1.0.0', () => {
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.0', 'data.json'), 'utf8')) as RawTreeData);
+  const hub = '57008';
+
+  it('derives the hub and its three style effects as a choice hub', () => {
+    expect(data.variantChoiceHubs.has(hub)).toBe(true);
+    expect(data.variantEffectHubs.get(60964)).toBe(hub);
+    expect(data.variantEffectHubs.get(14514)).toBe(hub);
+    expect(data.variantEffectHubs.get(25284)).toBe(hub);
+    // Nothing gates on its effects — no support passives hide behind them.
+    const gated = Object.entries(data.nodes).filter(([, n]) =>
+      n.unlockConstraint?.nodes.some((id) => id === 60964 || id === 14514 || id === 25284));
+    expect(gated).toEqual([]);
+    // Lessons in War's four warband placeholders remain the only ones.
+    expect(data.variantPlaceholderKeys.size).toBe(4);
+  });
+
+  it('names the stat-only options from their override rows', () => {
+    expect(variantSkillName(data, hub, 60964)).toBe('Restraint');
+    expect(variantSkillName(data, hub, 14514)).toBe('Abundance');
+    expect(variantSkillName(data, hub, 25284)).toBe('Bait and Switch');
+  });
+
+  it('runs the full flow: chain through Formative Years, pick, switch, undo', () => {
+    const state = ready(data, 'Duelist', 'Duelist1');
+    state.requestNodeAllocation(hub, data);
+    // The only route to Defensive Styles runs through Formative Years (30726),
+    // another variant hub — the picker opens for it first, then chains onward.
+    expect(useStore.getState().variantEditor?.hubKey).toBe('30726');
+    expect(useStore.getState().allocation.shared.has(hub)).toBe(false);
+    state.chooseVariant('30726', 19496); // Blades of the Blackguard
+    expect(useStore.getState().variantEditor?.hubKey).toBe(hub); // chains to Defensive Styles
+    state.chooseVariant(hub, 60964); // Restraint
+    expect(useStore.getState().variantChoices).toEqual({ '30726': 19496, [hub]: 60964 });
+    expect(useStore.getState().allocation.shared.has(hub)).toBe(true);
+    // The hub displays the chosen style: name, stats and flavour swap in.
+    const rest = displayNode(data, hub, 'Duelist', 'Duelist1', { '30726': 19496, [hub]: 60964 })!;
+    expect(rest.name).toBe('Restraint');
+    expect(rest.flavourText?.[0]).toContain('Anger is a double-edged sword');
+    // Switching just replaces the choice — a non-gating hub has no supports
+    // to prune, and the hub stays allocated.
+    state.chooseVariant(hub, 14514);
+    expect(useStore.getState().variantChoices).toEqual({ '30726': 19496, [hub]: 14514 });
+    expect(useStore.getState().allocation.shared.has(hub)).toBe(true);
+    state.undo();
+    expect(useStore.getState().variantChoices).toEqual({ '30726': 19496, [hub]: 60964 });
+  });
+
+  it('shows the chosen style on the hub tooltip', () => {
+    ready(data, 'Duelist', 'Duelist1');
+    useStore.setState({ allocation: buildAllocation([hub], [], []), variantChoices: { [hub]: 60964 } });
+    useStore.getState().setHoverState({ nodeKey: hub, clientX: 10, clientY: 10, inputType: 'mouse' }, []);
+    const html = renderToStaticMarkup(<NodeTooltip />);
+    expect(html).toContain('Restraint');
+    expect(html).toContain('Anger is a double-edged sword');
+    expect(html).toContain('Skill');
+  });
+
+  it('covers every variant hub in the export, gating or not', () => {
+    expect(data.variantChoiceHubs.size).toBe(15);
+    // Stat-only hubs outside Master at Arms resolve their option names too.
+    expect(data.variantChoiceHubs.has('16433')).toBe(true); // Path Seeker
+    expect(variantSkillName(data, '16433', 12795)).toBe('Path of the Sorceress');
+    expect(variantSkillName(data, '16433', 57253)).toBe('Path of the Warrior');
+    // The old-style multiple-choice hub keeps its own encoding, unaffected.
+    expect(data.variantChoiceHubs.has('34566')).toBe(false);
+  });
+});
+
 describe('exports without variant hubs', () => {
   it.each(VERSIONS.filter((version) => version !== '1.0.0'))('export %s stays inert', (version) => {
     const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
@@ -523,6 +645,22 @@ describe('variant-choice UI', () => {
     expect(pending).toContain('Path cost');
     expect(pending).toContain('Cancel path');
     expect(pending).not.toContain('Selected:');
+  });
+
+  it('renders stat-only option names and non-gating wording', () => {
+    const data = variantTree();
+    useStore.setState({ status: { kind: 'ready', version: 'test', data, atlases: {} as never },
+      className: 'Witch', ascendancyId: 'Witch1',
+      allocation: buildAllocation(['30'], [], []), variantChoices: { '30': 401 } });
+    const html = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '30' }} />);
+    expect(html).toContain('Style A');
+    expect(html).toContain('Style B');
+    expect(html).toContain('Selected: Style B');
+    expect(html).toContain('Choose which skill this node grants');
+    // The gating hub keeps its support-passive wording.
+    useStore.setState({ allocation: buildAllocation(['12'], [], []), variantChoices: { '12': 100 } });
+    const gated = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '12' }} />);
+    expect(gated).toContain('Choose which skill this node supports');
   });
 
   it('carries the attribute panel tokens on the dialog itself', () => {

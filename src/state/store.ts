@@ -356,11 +356,16 @@ export const useStore = create<AppState>()((set, get, api) => ({
       set({ validationMessage: error.message, [error.tick]: s[error.tick] + 1 });
       return false;
     }
-    // A freshly allocated variant hub (Lessons in War) opens the skill picker
-    // instead of committing — the pending path commits once the skill is chosen.
+    // A freshly allocated variant hub opens the skill picker instead of
+    // committing — the pending path commits once the skill is chosen. A path
+    // can cross several unchosen hubs (Defensive Styles sits behind Formative
+    // Years): the picker chains, so a choice made for an earlier hub must
+    // survive until the last one commits, or the next re-entry would reopen
+    // for the same hub and drop it. Mirrors the attribute picker's interception.
     const variantHub = findUncchosenVariantHub(data, s.allocation, pruned, choices);
     if (variantHub) {
-      set({ variantEditor: { hubKey: variantHub, pending: pruned }, hovered: null, previewPath: null });
+      set({ variantEditor: { hubKey: variantHub, pending: pruned }, hovered: null, previewPath: null,
+        ...(variantChoiceOverride ? { variantChoices: choices } : {}) });
       return false;
     }
     if (!attributeOptions(data, pruned, s.ascendancyId).some((option) => option.choice === s.defaultAttribute) &&

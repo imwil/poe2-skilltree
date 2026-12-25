@@ -138,25 +138,18 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
   }
 
   // Variant-choice hubs (1.0.0+ `isMultipleChoiceVariant`): a notable that
-  // grants a choice between several skills. Most hubs' effects gate nothing —
-  // only hubs whose effect ids appear in some `unlockConstraint` need a
-  // recorded choice (the picker); 1.0.0 has exactly one, "Lessons in War"
-  // (635), whose 3 effects gate its 12 support passives.
+  // grants a choice between several skills. Every hub offering skills opens
+  // the picker and records its choice; whether its effect ids also gate
+  // support nodes via `unlockConstraint` is optional — 1.0.0 has 15 hubs,
+  // only "Lessons in War" (635) gates (its 3 effects gate its 12 supports),
+  // the rest (Defensive Styles, Path Seeker, Bannerlord, …) just swap the
+  // hub's display to the chosen skill. 0.5.x has no such hubs.
   const variantEffectHubs = new Map<number, string>();
-  for (const [key, node] of Object.entries(nodes)) {
-    if (!node.isMultipleChoiceVariant || !node.variantEffects) continue;
-    for (const effect of node.variantEffects) variantEffectHubs.set(effect.effect, key);
-  }
   const variantChoiceHubs = new Set<string>();
-  for (const node of Object.values(nodes)) {
-    if (!node.unlockConstraint) continue;
-    for (const id of node.unlockConstraint.nodes) {
-      const hub = variantEffectHubs.get(id);
-      if (hub) {
-        variantChoiceHubs.add(hub);
-        break;
-      }
-    }
+  for (const [key, node] of Object.entries(nodes)) {
+    if (!node.isMultipleChoiceVariant || !node.variantEffects?.length) continue;
+    variantChoiceHubs.add(key);
+    for (const effect of node.variantEffects) variantEffectHubs.set(effect.effect, key);
   }
 
   // Warband placeholder notables: the blank "Warband: …" dead ends hanging off
@@ -225,6 +218,22 @@ export function isUnlockConstraintSatisfied(
     if (!hub || !allocated.has(hub) || variantChoices[hub] !== skillId) return false;
   }
   return true;
+}
+
+/** True when any of a variant hub's offered skills gates support nodes through
+ *  an `unlockConstraint` (1.0.0: only Lessons in War). The picker uses it to
+ *  word its prompt — a gating hub's choice unlocks support passives (and
+ *  switching prunes them), a non-gating hub's choice just swaps its display. */
+export function variantHubGatesSupports(
+  data: Pick<TreeData, 'nodes' | 'constrainedNodeKeys'>,
+  hubKey: string,
+): boolean {
+  const effects = new Set((data.nodes[hubKey]?.variantEffects ?? []).map((effect) => effect.effect));
+  if (effects.size === 0) return false;
+  for (const key of data.constrainedNodeKeys) {
+    if (data.nodes[key]?.unlockConstraint?.nodes.some((id) => effects.has(id))) return true;
+  }
+  return false;
 }
 
 /** Return the set of constraint-locked node keys that are currently hidden

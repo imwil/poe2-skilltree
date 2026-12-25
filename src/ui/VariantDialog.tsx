@@ -3,14 +3,16 @@ import type { TreeData } from '../data/types';
 import { useStore } from '../state/store';
 import { bucketOf } from '../state/allocation';
 import { variantSkillName, type VariantEditor } from '../state/variantState';
+import { variantHubGatesSupports } from '../data/normalize';
 import { modeName, pathCost } from '../interaction/nodeActions';
 import { attributePanelTheme } from './theme';
 
-/** Skill picker for a variant-choice hub (Lessons in War). Opens with the
- *  pending allocation right after the hub is committed by path, or when an
- *  allocated hub is clicked to switch its skill. Choosing commits the choice —
- *  switching prunes the previous skill's allocated support passives (Undo
- *  restores them). Shares the attribute dialog's sheet styling. */
+/** Skill picker for a variant-choice hub (Lessons in War, Defensive Styles,
+ *  …). Opens with the pending allocation right after the hub is committed by
+ *  path, or when an allocated hub is clicked to switch its skill. Choosing
+ *  commits the choice — on a hub whose effects gate support passives,
+ *  switching prunes the previous skill's allocated supports (Undo restores
+ *  them). Shares the attribute dialog's sheet styling. */
 export default function VariantDialog({ data, editor }: Readonly<{ data: TreeData; editor: VariantEditor }>) {
   const allocation = useStore((s) => s.allocation);
   const choices = useStore((s) => s.variantChoices);
@@ -24,6 +26,9 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
   const effects = hub?.variantEffects ?? [];
   const selected = choices[hubKey];
   const pending = editor.pending;
+  // Gating hubs unlock (and prune on switch) support passives; non-gating
+  // hubs (Defensive Styles) just swap their display — the wording adapts.
+  const gatesSupports = variantHubGatesSupports(data, hubKey);
   // Removal goes through the normal removal flow, which requires editing the
   // tree the hub lives in (ascendancy nodes are always Main).
   const removable = bucketOf(allocation, hubKey) === mode;
@@ -42,7 +47,10 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
     const state = useStore.getState();
     if (state.variantEditor !== editor) return;
     state.chooseVariant(hubKey, effectId);
-    dismiss();
+    // The choice either committed (commitAllocation closed the editor with
+    // it) or chained to another unchosen hub on the same path — keep the
+    // dialog open for the next hub instead of dismissing it.
+    if (useStore.getState().variantEditor === null) dismiss();
   };
   const remove = () => {
     dismiss();
@@ -65,8 +73,12 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
         </button>
       </header>
       <p id={descriptionId}>{pending
-        ? 'Choose which skill this allocation unlocks support passives for.'
-        : 'Choose which skill this node supports. Switching removes the previous skill’s allocated support passives — Undo restores them.'}</p>
+        ? (gatesSupports
+          ? 'Choose which skill this allocation unlocks support passives for.'
+          : 'Choose which skill this allocation grants.')
+        : (gatesSupports
+          ? 'Choose which skill this node supports. Switching removes the previous skill’s allocated support passives — Undo restores them.'
+          : 'Choose which skill this node grants. Switching replaces the chosen skill — Undo restores it.')}</p>
       {pending && <p>Path cost: {pathCost(allocation, pending, data, ascendancyId)}</p>}
       {!pending && <p className="attribute-dialog__status">
         Selected: {variantSkillName(data, hubKey, selected) ?? 'None'}</p>}
@@ -74,7 +86,7 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
         {effects.map((effect) => (
           <button key={effect.effect} type="button" className="attribute-dialog__option"
             aria-pressed={selected === effect.effect} onClick={() => choose(effect.effect)}>
-            <strong>{effect.grantedSkill.typeLine || effect.grantedSkill.name || `Skill ${effect.effect}`}</strong>
+            <strong>{variantSkillName(data, hubKey, effect.effect) ?? `Skill ${effect.effect}`}</strong>
           </button>
         ))}
       </div>

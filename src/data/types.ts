@@ -59,11 +59,14 @@ export interface UnlockConstraint {
 }
 
 /** One skill offered by a variant-choice hub (1.0.0+ `variantEffects`).
- *  `grantedSkill.typeLine` carries the display name shown in the picker —
- *  the export's `name` is empty for these rows, and its icon is a blank gem. */
+ *  Two shapes: grant-style rows embed `grantedSkill` (Lessons in War,
+ *  Bannerlord, …) whose `typeLine` carries the display name — the export's
+ *  `name` is empty and its icon a blank gem; stat-only rows (Defensive
+ *  Styles, Path Seeker, …) carry `stats` instead and take their display
+ *  name from the `skillOverrides` row keyed by the effect id. */
 export interface VariantEffect {
   effect: number;
-  grantedSkill: {
+  grantedSkill?: {
     name?: string;
     typeLine?: string;
     icon?: string;
@@ -71,6 +74,8 @@ export interface VariantEffect {
      *  above are modelled, the rest passes through untouched. */
     [key: string]: unknown;
   };
+  /** The option's stat lines (stat-only rows). */
+  stats?: string[];
 }
 
 /** Per-hub recorded skill choices: hub node key → variant effect id.
@@ -114,10 +119,11 @@ export interface TreeNode {
    *  so the flag is set explicitly in the data rather than inferred. */
   isMultipleChoiceOption?: boolean;
   /** Variant-choice hub (1.0.0+): an ascendancy notable granting a choice
-   *  between several skills. The chosen skill is recorded per hub in the
-   *  store (`variantChoices`); the hub's `variantEffects[].effect` ids gate
-   *  support nodes through `unlockConstraint`. 1.0.0 has 15 such hubs, but
-   *  only Lessons in War gates nodes — see `TreeData.variantChoiceHubs`. */
+   *  between several skills. Every hub offering skills opens the picker and
+   *  records its choice in the store (`variantChoices`); whether its
+   *  `variantEffects[].effect` ids also gate support nodes through
+   *  `unlockConstraint` is optional — 1.0.0 has 15 hubs, only Lessons in
+   *  War gates. See `TreeData.variantChoiceHubs`. */
   isMultipleChoiceVariant?: boolean;
   /** The skills a variant hub offers, in export order. */
   variantEffects?: VariantEffect[];
@@ -221,9 +227,10 @@ export interface TreeData extends Omit<RawTreeData, 'edges'> {
    *  {@link weaponMasteryAnchorKey}. At most one per weapon set, and never in
    *  Main — see docs/weapon-set-support.md. */
   weaponMasteryKeys: Set<string>;
-  /** Variant-choice hubs whose effect ids gate other nodes — only these open
-    *  the skill picker. 1.0.0: just "Lessons in War" (635); the other 14
-    *  variant hubs gate nothing and stay ordinary notables. Empty in 0.5.x. */
+  /** Variant-choice hubs — every `isMultipleChoiceVariant` node offering at
+    *  least one skill opens the skill picker. 1.0.0: 15 hubs (Lessons in War,
+    *  Defensive Styles, Path Seeker, …); only Lessons in War's effects also
+    *  gate support nodes. Empty in 0.5.x. */
   variantChoiceHubs: ReadonlySet<string>;
   /** Variant effect id → the hub offering it. Constraint gates reference the
     *  effect id (not a node key); satisfaction is that hub's recorded choice. */

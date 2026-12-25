@@ -32,12 +32,17 @@ export function variantEffectIds(data: TreeData, hubKey: string): number[] {
   return (data.nodes[hubKey]?.variantEffects ?? []).map((effect) => effect.effect);
 }
 
-/** Display name for a recorded choice — the export's granted-skill `typeLine`
- *  (its `name` is empty for these rows). Null when nothing is chosen. */
+/** Display name for a hub's offered (or recorded) skill. Grant-style rows
+ *  carry it on the embedded `grantedSkill` (its `typeLine`; `name` is empty
+ *  for these rows); stat-only rows (Defensive Styles' Restraint, Path
+ *  Seeker's Path of the Warrior, …) take it from the `skillOverrides` row
+ *  keyed by the effect id. Null when the hub offers no such effect. */
 export function variantSkillName(data: TreeData, hubKey: string, effectId: number | undefined): string | null {
   if (effectId === undefined) return null;
   const effect = data.nodes[hubKey]?.variantEffects?.find((entry) => entry.effect === effectId);
-  return effect?.grantedSkill.typeLine || effect?.grantedSkill.name || null;
+  if (!effect) return null;
+  return effect.grantedSkill?.typeLine || effect.grantedSkill?.name ||
+    data.skillOverrides?.[String(effectId)]?.name || null;
 }
 
 /** The first variant-choice hub allocated by `next` but not by `previous`,
@@ -92,7 +97,15 @@ export const createVariantState: StateCreator<AppState, [], [], VariantState> = 
       ? s
       : { variantEditor: { hubKey }, hovered: null, previewPath: null, pendingRemoval: null }
   )),
-  closeVariantEditor: () => set({ variantEditor: null }),
+  // Closing also drops choices the picker persisted for hubs its pending path
+  // never committed (a chained picker cancelled mid-way); valid choices —
+  // committed or on an allocated hub — are untouched.
+  closeVariantEditor: () => set((s) => ({
+    variantEditor: null,
+    ...(s.status.kind === 'ready'
+      ? { variantChoices: pruneVariantChoices(s.variantChoices, s.allocation, s.status.data) }
+      : {}),
+  })),
   chooseVariant: (hubKey, effectId) => {
     const s = get();
     if (s.status.kind !== 'ready') return;

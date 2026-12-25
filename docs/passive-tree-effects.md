@@ -75,19 +75,37 @@ inspector share it, and the tooltip keeps its "Skill" line under the flavour.
 Position, links, skill id and allocation identity stay the hub's base ones, so
 builds and share links are unaffected.
 
-1.0.0 has fifteen `isMultipleChoiceVariant` hubs, but only Lessons in War's
-effects gate nodes. Normalization derives `variantChoiceHubs` (hubs whose
-effects gate something — the picker's scope) and `variantEffectHubs`
-(effect id → hub); the other hubs stay ordinary notables, and 0.5.x has neither
-map. The older `isMultipleChoice` + option-node hub (Traditions of Combat)
-keeps its own encoding and rules.
+Defensive Styles (57008) shows the second effect shape: its three rows
+(60964 / 14514 / 25284) carry `stats` instead of `grantedSkill` and gate
+nothing — they grant Restraint, Abundance and Bait and Switch, named by their
+`skillOverrides` rows ("Anger is a double-edged sword…"). The picker, the
+display swap and the tooltip work the same way; the style icons are packed
+only under the normal node kind, so the canvas falls back to the hub's base
+sprite (`MasterAtArmsDefence.png`) while the dialog and tooltip show the
+chosen style's name, stats and flavour.
+
+1.0.0 has fifteen `isMultipleChoiceVariant` hubs, and the picker's scope is
+data-driven: normalization derives `variantChoiceHubs` — every hub offering at
+least one skill — and `variantEffectHubs` (effect id → hub). Whether the
+effects also gate support nodes is optional: only Lessons in War's three gate
+anything (its twelve Duelist1 supports); the rest (Defensive Styles, Path
+Seeker, Bannerlord, Formative Years, …) just swap the hub's display. 0.5.x
+has no variant hubs, so the system stays inert there. The older
+`isMultipleChoice` + option-node hub (Traditions of Combat) keeps its own
+encoding and rules.
 
 Allocating the hub opens the skill picker with the pending path; choosing a
-skill commits hub and choice as one undoable edit. Clicking the allocated hub
-re-opens the picker (keyboard inspector: "Change skill"), and switching prunes
-the previous variant's allocated supports through the constraint cascade —
-Undo restores them as one unit. A satisfied choice rings the hub and its
-supports like other unlock gates. The choice lives exactly while its hub is
+skill commits hub and choice as one undoable edit. A path can cross several
+unchosen hubs — Defensive Styles (57008) sits behind Formative Years (30726) —
+and the picker chains: each choice folds into the same pending allocation, so
+the hub and every choice still land as one undoable edit. Option names resolve
+from `grantedSkill` when the row embeds one and from the `skillOverrides` row's
+name otherwise. Clicking the allocated hub re-opens the picker (keyboard
+inspector: "Change skill"); switching a gating hub prunes the previous
+variant's allocated supports through the constraint cascade, while switching a
+non-gating hub just replaces the choice — Undo restores either as one unit.
+A satisfied choice rings the hub and its supports like other unlock gates.
+The choice lives exactly while its hub is
 allocated (commits and loads prune the rest), persists through localStorage
 builds and share links (`vc_<hub>=<effect>` params, snapshots'
 `variantChoices`), and shows on the hub's tooltip once chosen. The GGG
@@ -95,9 +113,9 @@ builds and share links (`vc_<hub>=<effect>` params, snapshots'
 and imply it, while the choice itself survives only in the planner link.
 
 Verified against the bundled 1.0.0 export (hub 635, its three variant effects,
-the twelve gated support nodes, the four warband placeholders and their
-`skillOverrides` rows) on 2026-12-25; regressions live in
-`tests/variant-choice.test.tsx`.
+the twelve gated support nodes, the four warband placeholders, hub 57008's
+three stat-only style effects, and all fifteen picker hubs) on 2026-12-25;
+regressions live in `tests/variant-choice.test.tsx`.
 
 ## Entwined Realities and radius previews
 

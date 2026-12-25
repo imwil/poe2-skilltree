@@ -12,7 +12,7 @@ import { visibleSearchMatches } from '../src/interaction/search';
 import { createGggBuild } from '../src/state/gggBuild';
 import { reconcileSnapshot } from '../src/state/persistence';
 import { useStore, type AppState } from '../src/state/store';
-import { variantSkillName } from '../src/state/variantState';
+import { variantSkillName, variantGrantedSkill } from '../src/state/variantState';
 import { decodeShareHash, encodeShareHash, reconcileShareHash } from '../src/state/shareHash';
 import NodeTooltip from '../src/ui/NodeTooltip';
 import VariantDialog from '../src/ui/VariantDialog';
@@ -124,12 +124,17 @@ describe('variant-choice derivation', () => {
     expect(data.variantEffectHubs.get(400)).toBe('30'); // stat-only effect still maps
   });
 
-  it('resolves option names from granted skills or override rows', () => {
+  it('resolves option names from override rows, falling back to granted skills', () => {
     const data = variantTree();
-    expect(variantSkillName(data, '12', 100)).toBe('Skill A'); // grantedSkill.typeLine
+    // Distinct override names win — they're the in-game option labels and
+    // match the display swap; the granted skill is the picker's secondary line.
+    expect(variantSkillName(data, '12', 100)).toBe('Warband A');
     expect(variantSkillName(data, '30', 400)).toBe('Style A'); // override name, no grantedSkill
     expect(variantSkillName(data, '30', 999)).toBeNull();      // effect the hub doesn't offer
     expect(variantSkillName(data, '12', undefined)).toBeNull();
+    expect(variantGrantedSkill(data, '12', 100)).toBe('Skill A'); // grantedSkill.typeLine
+    expect(variantGrantedSkill(data, '30', 400)).toBeNull();      // stat-only effect
+    expect(variantGrantedSkill(data, '12', undefined)).toBeNull();
   });
 
   it('hides every gated support without a choice, then only the chosen skill’s', () => {
@@ -544,6 +549,54 @@ describe('Defensive Styles and the shared picker in export 1.0.0', () => {
     expect(variantSkillName(data, hub, 25284)).toBe('Bait and Switch');
   });
 
+  it('names grant-style options from their override rows, with the granted skill alongside', () => {
+    // Lessons in War: the warbands are the option labels — the same names the
+    // display swap shows — not the granted skills' typeLines.
+    expect(variantSkillName(data, '635', 19007)).toBe('Redblade');
+    expect(variantSkillName(data, '635', 19993)).toBe('Mutewind');
+    expect(variantSkillName(data, '635', 20051)).toBe('Brinerot');
+    expect(variantGrantedSkill(data, '635', 19007)).toBe('Forge of the Molten One');
+    expect(variantGrantedSkill(data, '635', 19993)).toBe('Tempest of the Snowy Peaks');
+    // The other grant-style hubs resolve the same way.
+    expect(variantSkillName(data, '30726', 19496)).toBe('Blackguard Training');
+    expect(variantSkillName(data, '30726', 49529)).toBe('Pit Fighter');
+    expect(variantSkillName(data, '36189', 20710)).toBe('Bannerlord of the Maraketh');
+    expect(variantSkillName(data, '18158', 60556)).toBe('Surrender to Beidat');
+    // Into the Shadows repeats its typeLine on both options — the override
+    // names carry the distinction (the picker showed duplicate labels before).
+    expect(variantSkillName(data, '11312', 176)).toBe('Veil of Night');
+    expect(variantSkillName(data, '11312', 7897)).toBe('Elusive Shade');
+    expect(variantGrantedSkill(data, '11312', 176)).toBe('Into The Shadows');
+  });
+
+  it('falls back to granted-skill names when the override names don\'t distinguish options', () => {
+    // Target: Cadigan's Forge names all four options identically to the hub —
+    // the granted-skill typeLines are the only distinguishing labels, and the
+    // picker's secondary label would duplicate them, so it stays hidden.
+    expect(variantSkillName(data, '15622', 53147)).toBe('Leylines');
+    expect(variantSkillName(data, '15622', 51605)).toBe('Remnants of Kalguur');
+    expect(variantSkillName(data, '15622', 9043)).toBe('Conductive Runes');
+    expect(variantSkillName(data, '15622', 53928)).toBe('Fragments Of The Past');
+    expect(variantGrantedSkill(data, '15622', 53147)).toBe('Leylines');
+    expect(variantSkillName(data, '15622', 53147)).toBe(variantGrantedSkill(data, '15622', 53147));
+  });
+
+  it('renders the pickers with distinct labels and no redundant secondary line', () => {
+    ready(data, 'Shadow', 'Shadow1');
+    useStore.setState({ allocation: buildAllocation(['11312'], [], []), variantChoices: {} });
+    const shadows = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '11312' }} />);
+    expect(shadows).toContain('Veil of Night');
+    expect(shadows).toContain('Elusive Shade');
+    // The granted skill's typeLine rides along as the secondary label.
+    expect(shadows).toContain('attribute-dialog__option-grant');
+    expect(shadows).toContain('Into The Shadows');
+    // Cadigan's Forge falls back to the typeLines and skips the secondary.
+    const forge = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '15622' }} />);
+    expect(forge).toContain('Leylines');
+    expect(forge).toContain('Remnants of Kalguur');
+    expect(forge).not.toContain('attribute-dialog__option-grant');
+  });
+
   it('runs the full flow: chain through Formative Years, pick, switch, undo', () => {
     const state = ready(data, 'Duelist', 'Duelist1');
     state.requestNodeAllocation(hub, data);
@@ -576,7 +629,9 @@ describe('Defensive Styles and the shared picker in export 1.0.0', () => {
     const html = renderToStaticMarkup(<NodeTooltip />);
     expect(html).toContain('Restraint');
     expect(html).toContain('Anger is a double-edged sword');
-    expect(html).toContain('Skill');
+    // Stat-only effects grant no skill — the tooltip drops the redundant
+    // "Skill" line the node's own name already covers.
+    expect(html).not.toContain('Skill');
   });
 
   it('covers every variant hub in the export, gating or not', () => {
@@ -634,10 +689,16 @@ describe('variant-choice UI', () => {
       className: 'Witch', ascendancyId: 'Witch1',
       allocation: buildAllocation(['12'], [], []), variantChoices: { '12': 200 } });
     const html = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '12' }} />);
+    // Option labels are the override rows' names; the granted skill rides
+    // along as a secondary label under each option.
+    expect(html).toContain('Warband A');
+    expect(html).toContain('Warband B');
+    expect(html).toContain('Warband C');
+    expect(html).toContain('attribute-dialog__option-grant');
     expect(html).toContain('Skill A');
     expect(html).toContain('Skill B');
     expect(html).toContain('Skill C');
-    expect(html).toContain('Selected: Skill B');
+    expect(html).toContain('Selected: Warband B');
     expect(html).toContain('aria-pressed="true"');
     // Pending mode shows the path cost and cancel wording instead.
     const pending = renderToStaticMarkup(

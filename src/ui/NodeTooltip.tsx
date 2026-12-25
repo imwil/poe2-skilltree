@@ -8,7 +8,7 @@ import { palette, fontDisplay } from './theme';
 import type { TreeNode } from '../data/types';
 import { displayNode, variantOverrideForChoice } from '../data/classOverrides';
 import { attributeNode } from '../state/attributes';
-import { variantSkillName } from '../state/variantState';
+import { variantGrantedSkill } from '../state/variantState';
 import { passiveTooltipNode } from '../interaction/passiveEffects';
 import NodeTooltipFrame from './NodeTooltipFrame';
 import InstillingInfo from './InstillingInfo';
@@ -58,12 +58,14 @@ export default function NodeTooltip() {
     ? pathCost(proposal.next, allocation, data, ascendancyId) : null;
 
   const error = typeof proposal === 'string' ? proposal : proposal?.error;
-  // A variant-choice hub shows its recorded skill once allocated and chosen,
+  // A variant-choice hub shows the skill its recorded choice grants once
+  // allocated and chosen (the display swap already carries the option's name),
   // plus the warband's flavour lines from the same skillOverrides row.
+  // Stat-only effects grant no skill — no "Skill" line.
   const variantHub = hovered && data && data.variantChoiceHubs.has(hovered.nodeKey) && isAllocated(allocation, hovered.nodeKey)
     ? hovered.nodeKey : null;
   const variantChoice = variantHub !== null ? variantChoices[variantHub] : undefined;
-  const variantSkill = variantHub !== null ? variantSkillName(data, variantHub, variantChoice) : null;
+  const variantSkill = variantHub !== null ? variantGrantedSkill(data, variantHub, variantChoice) : null;
   const variantFlavour = variantHub !== null ? variantOverrideForChoice(data, variantChoice)?.flavourText ?? null : null;
   const contents = <>
     <NodeTooltipContents node={node} bucket={bucket} thirdSet={thirdSet} variantSkill={variantSkill}

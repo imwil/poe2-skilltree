@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import type { TreeData } from '../data/types';
 import { useStore } from '../state/store';
 import { bucketOf } from '../state/allocation';
-import { variantSkillName, type VariantEditor } from '../state/variantState';
+import { variantSkillName, variantGrantedSkill, type VariantEditor } from '../state/variantState';
 import { variantHubGatesSupports } from '../data/normalize';
 import { modeName, pathCost } from '../interaction/nodeActions';
 import { attributePanelTheme } from './theme';
@@ -83,12 +83,23 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
       {!pending && <p className="attribute-dialog__status">
         Selected: {variantSkillName(data, hubKey, selected) ?? 'None'}</p>}
       <div className="attribute-dialog__options" aria-label="Granted skills">
-        {effects.map((effect) => (
-          <button key={effect.effect} type="button" className="attribute-dialog__option"
-            aria-pressed={selected === effect.effect} onClick={() => choose(effect.effect)}>
-            <strong>{variantSkillName(data, hubKey, effect.effect) ?? `Skill ${effect.effect}`}</strong>
-          </button>
-        ))}
+        {effects.map((effect) => {
+          // The option's game-file name (its `skillOverrides` row — the same
+          // name the node displays once chosen); the granted skill rides along
+          // as a secondary label, skipped when it's already the name (Target:
+          // Cadigan's Forge names all four options identically).
+          const name = variantSkillName(data, hubKey, effect.effect) ?? `Skill ${effect.effect}`;
+          const grant = variantGrantedSkill(data, hubKey, effect.effect);
+          return (
+            <button key={effect.effect} type="button" className="attribute-dialog__option"
+              aria-pressed={selected === effect.effect} onClick={() => choose(effect.effect)}>
+              <strong>{name}</strong>
+              {grant !== null && grant !== name && (
+                <span className="attribute-dialog__option-grant">{grant}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
       {!pending && (
         <button type="button" className="attribute-dialog__action attribute-dialog__danger"

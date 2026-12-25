@@ -32,17 +32,43 @@ export function variantEffectIds(data: TreeData, hubKey: string): number[] {
   return (data.nodes[hubKey]?.variantEffects ?? []).map((effect) => effect.effect);
 }
 
-/** Display name for a hub's offered (or recorded) skill. Grant-style rows
- *  carry it on the embedded `grantedSkill` (its `typeLine`; `name` is empty
- *  for these rows); stat-only rows (Defensive Styles' Restraint, Path
- *  Seeker's Path of the Warrior, …) take it from the `skillOverrides` row
- *  keyed by the effect id. Null when the hub offers no such effect. */
+/** Display name for a hub's offered (or recorded) skill. The option's own
+ *  `skillOverrides` row name is the in-game label — it matches the display
+ *  swap ("Redblade", not "Forge of the Molten One") — but only when it tells
+ *  the hub's options apart: Target: Cadigan's Forge names all four options
+ *  identically to the hub, so there the embedded `grantedSkill` (its
+ *  `typeLine`; `name` is empty for these rows) carries the distinction.
+ *  Null when the hub offers no such effect. */
 export function variantSkillName(data: TreeData, hubKey: string, effectId: number | undefined): string | null {
   if (effectId === undefined) return null;
   const effect = data.nodes[hubKey]?.variantEffects?.find((entry) => entry.effect === effectId);
   if (!effect) return null;
-  return effect.grantedSkill?.typeLine || effect.grantedSkill?.name ||
-    data.skillOverrides?.[String(effectId)]?.name || null;
+  const overrideName = data.skillOverrides?.[String(effectId)]?.name;
+  if (overrideName && variantOverrideNamesDistinguish(data, hubKey)) return overrideName;
+  return effect.grantedSkill?.typeLine || effect.grantedSkill?.name || overrideName || null;
+}
+
+/** The skill a variant effect grants — its embedded `grantedSkill` typeLine —
+ *  null for stat-only effects. The picker shows it as a secondary label under
+ *  the option name; the hub tooltip keeps its "Skill" line for it. */
+export function variantGrantedSkill(data: TreeData, hubKey: string, effectId: number | undefined): string | null {
+  if (effectId === undefined) return null;
+  const effect = data.nodes[hubKey]?.variantEffects?.find((entry) => entry.effect === effectId);
+  return effect?.grantedSkill?.typeLine || effect?.grantedSkill?.name || null;
+}
+
+/** True when the hub's override names distinguish its options. A hub whose
+ *  options all share one override name (Target: Cadigan's Forge) needs the
+ *  granted-skill typeLine as the distinguishing label instead. */
+function variantOverrideNamesDistinguish(data: TreeData, hubKey: string): boolean {
+  const effects = data.nodes[hubKey]?.variantEffects ?? [];
+  if (effects.length < 2) return true;
+  const names = new Set<string>();
+  for (const effect of effects) {
+    const name = data.skillOverrides?.[String(effect.effect)]?.name;
+    if (name) names.add(name);
+  }
+  return names.size > 1;
 }
 
 /** The first variant-choice hub allocated by `next` but not by `previous`,

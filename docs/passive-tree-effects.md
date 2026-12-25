@@ -71,7 +71,10 @@ medallion icon (`MasterAtArmsWarbandChoice<Warband>.png`, packed in both icon
 atlases under the notable kind), the "Grants Skill" stat and the warband's
 flavour text. `displayNode` in `src/data/classOverrides.ts` resolves this next
 to the class/ascendancy pairs; the canvas sprite, pointer tooltip and keyboard
-inspector share it, and the tooltip keeps its "Skill" line under the flavour.
+inspector share it, and the tooltip keeps its "Skill" line under the flavour —
+the granted skill's `typeLine` ("Forge of the Molten One"). Stat-only effects
+grant no skill, so stat-only hubs show no "Skill" line (the node's own name
+already covers it).
 Position, links, skill id and allocation identity stay the hub's base ones, so
 builds and share links are unaffected.
 
@@ -99,8 +102,13 @@ skill commits hub and choice as one undoable edit. A path can cross several
 unchosen hubs — Defensive Styles (57008) sits behind Formative Years (30726) —
 and the picker chains: each choice folds into the same pending allocation, so
 the hub and every choice still land as one undoable edit. Option names resolve
-from `grantedSkill` when the row embeds one and from the `skillOverrides` row's
-name otherwise. Clicking the allocated hub re-opens the picker (keyboard
+from the `skillOverrides` row's name — the in-game label, the same name the
+display swap shows ("Redblade", not "Forge of the Molten One") — falling back
+to the embedded `grantedSkill` `typeLine` when the override names don't
+distinguish the options (Target: Cadigan's Forge names all four identically,
+so its granted-skill names carry the distinction). The picker also shows the
+granted skill as a secondary label under each option name, skipped when it
+would duplicate the name. Clicking the allocated hub re-opens the picker (keyboard
 inspector: "Change skill"); switching a gating hub prunes the previous
 variant's allocated supports through the constraint cascade, while switching a
 non-gating hub just replaces the choice — Undo restores either as one unit.

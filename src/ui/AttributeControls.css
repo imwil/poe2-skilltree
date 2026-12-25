@@ -85,6 +85,7 @@
 }
 .attribute-dialog__option strong { font-size: var(--font-ui); }
 .attribute-dialog__option span { font-size: var(--font-hint); line-height: 1.4; }
+.attribute-dialog__option-grant { color: var(--attribute-muted); }
 .attribute-dialog__option--strength strong { color: #f0a39c; }
 .attribute-dialog__option--dexterity strong { color: #9cdb9f; }
 .attribute-dialog__option--intelligence strong { color: #a7c4f4; }

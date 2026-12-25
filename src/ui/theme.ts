@@ -83,3 +83,23 @@ export const nodePanelTheme = {
   '--node-text': palette.textPrimary,
   '--node-accent': palette.rune,
 } as React.CSSProperties;
+
+/** Attribute-sheet chrome: the attribute dialog and the Lessons in War
+ *  variant picker share one token set. Both fully occlude the tree, so the
+ *  panel token is the solid slate. The variant picker renders outside
+ *  `.attribute-controls`, so it must apply these tokens itself — the CSS
+ *  reads them via var() and would compute to a transparent panel otherwise. */
+export const attributePanelTheme = {
+  '--attribute-bg': palette.panelBgSolid,
+  '--attribute-field': palette.fieldBg,
+  '--attribute-border': palette.border,
+  '--attribute-text': palette.textPrimary,
+  '--attribute-muted': palette.textMuted,
+  '--attribute-title': palette.textTitle,
+  '--attribute-accent': palette.rune,
+  '--attribute-danger': palette.dangerText,
+  '--attribute-body-font': fontBody,
+  '--attribute-title-font': fontDisplay,
+  '--attribute-shadow': panelShadow,
+  '--attribute-control-height': controlHeight,
+} as React.CSSProperties;

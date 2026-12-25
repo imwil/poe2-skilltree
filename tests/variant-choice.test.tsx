@@ -15,6 +15,7 @@ import { useStore, type AppState } from '../src/state/store';
 import { decodeShareHash, encodeShareHash, reconcileShareHash } from '../src/state/shareHash';
 import NodeTooltip from '../src/ui/NodeTooltip';
 import VariantDialog from '../src/ui/VariantDialog';
+import { palette, panelShadow } from '../src/ui/theme';
 import { keys, makeTree } from './fixtures/tree';
 
 const url = 'https://poe2planner.app/';
@@ -522,5 +523,18 @@ describe('variant-choice UI', () => {
     expect(pending).toContain('Path cost');
     expect(pending).toContain('Cancel path');
     expect(pending).not.toContain('Selected:');
+  });
+
+  it('carries the attribute panel tokens on the dialog itself', () => {
+    const data = variantTree();
+    useStore.setState({ status: { kind: 'ready', version: 'test', data, atlases: {} as never },
+      className: 'Witch', ascendancyId: 'Witch1',
+      allocation: buildAllocation(['12'], [], []), variantChoices: {} });
+    const html = renderToStaticMarkup(<VariantDialog data={data} editor={{ hubKey: '12' }} />);
+    // The picker renders outside `.attribute-controls`, so the sheet CSS's
+    // var() tokens must ride on the dialog — otherwise the panel background
+    // computes to transparent and the picker floats as bare text.
+    expect(html).toContain(`--attribute-bg:${palette.panelBgSolid}`);
+    expect(html).toContain(`--attribute-shadow:${panelShadow}`);
   });
 });

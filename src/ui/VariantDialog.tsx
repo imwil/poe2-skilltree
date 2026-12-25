@@ -4,6 +4,7 @@ import { useStore } from '../state/store';
 import { bucketOf } from '../state/allocation';
 import { variantSkillName, type VariantEditor } from '../state/variantState';
 import { modeName, pathCost } from '../interaction/nodeActions';
+import { attributePanelTheme } from './theme';
 
 /** Skill picker for a variant-choice hub (Lessons in War). Opens with the
  *  pending allocation right after the hub is committed by path, or when an
@@ -49,7 +50,10 @@ export default function VariantDialog({ data, editor }: Readonly<{ data: TreeDat
   };
 
   return (
+    // The dialog renders outside `.attribute-controls`, so it carries the
+    // attribute tokens itself; the sheet CSS reads them via var().
     <dialog className="attribute-dialog" ref={ref} aria-labelledby={titleId} aria-describedby={descriptionId}
+      style={attributePanelTheme}
       onCancel={(event) => { event.preventDefault(); dismiss(); }}
       onKeyDown={(event) => event.stopPropagation()}>
       <header>

@@ -122,29 +122,28 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
     across versions).
 - **Commit**: `235f27d` on `import-1.0.1-fix-picker-scope` (22 files, +450/-91).
 
-### Pass 2 — Floating / unallocatable node policy
+### Pass 2 — Floating / unallocatable node policy — DOCUMENTATION ONLY
 
-- **Goal**: Decide + implement how graph-disconnected nodes are handled. After the
-  existing `voices_jewel_slot` filter, 37 disconnected nodes remain in 1.0.1:
-  - **19 `QuestFlagRewardPassive*`** — no icon, non-notable; 7 are `isMultipleChoiceVariant`
-    hubs counted among the 21 picker hubs (functionally inert: unreachable → never openable).
-  - **10 `DeliriumAnoint_*`** — icon'd notables; may render as unreachable dots. Game
-    mechanic (anoint-granted vs tree-allocated) needs a poe2db/GGG check before deciding.
-- **Options**:
-  - A. Filter at normalization (extend the `voices_jewel_slot` precedent to both groups).
-    Consistent render/search/pathing/picker; picker hubs 21→14. Persistence already
-    prunes orphaned/missing keys, so legacy builds/shares are safe.
-  - B. Keep nodes in data but exclude from `variantChoiceHubs` + render/search (surgical).
-  - C. Keep fully inert (current); document only.
-- **Recommended**: A, pending user confirmation; treat Delirium anoints separately
-  after a mechanics check (they may be intended-visible).
-- **Files**: `src/data/normalize.ts` (filter or hub exclusion), `src/data/types.ts`,
-  `tests/variant-choice.test.tsx` (hub-count asserts 21→14), persistence/share tests.
-- **Risks**: share links / saved builds referencing filtered keys (persistence prunes);
-  picker-count assertions; do not regress Lessons in War (connected hub, unaffected).
-- **Verification**: normalization tests (keys absent / hub count), share round-trip with
-  a legacy build containing a filtered key, picker regression, full suite green.
-- **Status**: not started. **Effort**: medium (mostly decision + tests).
+- **Goal**: Document how graph-disconnected nodes are handled and plan future implementation.
+- **Status**: done — documentation updated; implementation deferred to future passes.
+- **Current state** (37 disconnected nodes in 1.0.1 after `voices_jewel_slot` filter):
+  - **19 `QuestFlagRewardPassive*`**: disconnected in export, but players interact via
+    **refund feature** to reselect choices. Future: allow players to freely allocate these
+    19 nodes and pick their choices (not technically finishing quests).
+  - **10 `DeliriumAnoint_*`**: disconnected in export, but players allocate via **anoint
+    feature** on equipment (mostly amulets). Future: show what could potentially be anointed.
+- **Decision** (2026-12-28): **Keep all nodes visible** — the vision is a fully passive
+  tree planner where players can see all nodes for information. No filtering.
+- **Project vision**: full planner including passive tree + equipment + skills, to become
+  a web-based Path of Building (PoB) replacement for theory build crafting.
+- **Future implementation plans** (user will decide when):
+  - **Quest rewards**: implement allocation support — allow players to freely allocate the
+    19 nodes and pick their choices (refund reselection).
+  - **Delirium anoints**: implement anointing support — show what could potentially be
+    anointed in game.
+- **Documentation**: nodes kept in data, visible in render/search, but inert (no allocation).
+  Documented as future work.
+- **Status**: documentation complete. Implementation deferred.
 
 ### Pass 3 — 1.0.x severed-Oracle test coverage — DONE
 

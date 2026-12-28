@@ -123,9 +123,20 @@ console errors and no failed requests):
 **Remaining limitations** (the Entwined Realities radius gap was resolved by
 Pass 1 — version-aware radii; see the mechanics diff above and
 [passive tree effects](passive-tree-effects.md)):
-- The 19 floating campaign-reward nodes are inert (kept in the data per the
-  2026-12-28 decision); 7 are variant hubs counted among the 21 picker hubs but
-  cannot be allocated or rendered.
+- **37 disconnected nodes** (kept visible per the 2026-12-28 decision; the vision
+  is a fully passive tree planner where players can see all nodes for information):
+  - **19 `QuestFlagRewardPassive*`**: disconnected in export, but players interact
+    via **refund feature** to reselect choices in-game. Future: allow players to
+    freely allocate these 19 nodes and pick their choices (not technically finishing
+    quests). 7 are variant hubs counted among the 21 picker hubs but cannot be
+    allocated yet.
+  - **10 `DeliriumAnoint_*`**: disconnected in export, but players allocate via
+    **anoint feature** on equipment (mostly amulets). Future: show what could
+    potentially be anointed in game.
+- **Project vision**: full planner including passive tree + equipment + skills, to
+  become a web-based Path of Building (PoB) replacement for theory build crafting.
+  Quest reward allocation and anointing support are future work (user will decide
+  when to implement).
 - The 7 skipped scenarios have no direct 1.0.x coverage; the underlying mechanics
   remain covered by older-version runs and synthetic-tree unit tests.
 

@@ -205,6 +205,10 @@ export interface RawTreeData {
 // Post-normalization. Same data + derived lookups, edges with string endpoints,
 // playable-classes filter, and a few O(1) helpers attached.
 export interface TreeData extends Omit<RawTreeData, 'edges'> {
+  /** Version folder the export was loaded from (e.g. `"1.0.1"`). Not a field of
+   *  data.json — the loader supplies it so version-dependent rules (radii) can
+   *  key off it. See src/data/radii.ts. */
+  version: string;
   edges: Edge[];
   // Reverse lookups
   nodeBySkillId: Map<number, string>;          // skill (number) → node key

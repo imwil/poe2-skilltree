@@ -1,5 +1,6 @@
 import type { TreeData, TreeNode, VariantChoices } from '../data/types';
 import { computeConstraintHiddenKeys, isPassivePlaceholder } from '../data/normalize';
+import { entwinedRadius, ENTWINED_REALITIES_SKILL_ID } from '../data/radii';
 import {
   type Allocation,
   type AllocationMode,
@@ -186,15 +187,11 @@ export function buildBlockedKeys(
   return blocked;
 }
 
-/** Druid Oracle's "Entwined Realities" ascendancy notable (skill 32905):
- *  "Non-Keystone Passive Skills in Medium Radius of allocated Keystone Passive
- *  Skills can be allocated without being connected to your tree."
- *
- *  PoE 2 Medium Radius is 1150 × the 1.2 passive-tree distance multiplier.
- *  See docs/passive-tree-effects.md for sources and export cross-checks. */
-const ENTWINED_REALITIES_SKILL_ID = 32905;
-export const MEDIUM_RADIUS = 1380;
-const MEDIUM_RADIUS_SQ = MEDIUM_RADIUS * MEDIUM_RADIUS;
+// Druid Oracle's "Entwined Realities" ascendancy notable (skill 32905):
+// "Non-Keystone Passive Skills in <Tier> Radius of allocated Keystone Passive
+// Skills can be allocated without being connected to your tree." The tier and
+// distance multiplier are version-dependent — see src/data/radii.ts and
+// docs/passive-tree-effects.md for sources and export cross-checks.
 
 export function isEntwinedRealitiesActive(
   data: TreeData,
@@ -228,10 +225,11 @@ export function computeEntwinedAllocatableKeys(
   }
   if (keystonePoints.length === 0) return new Set();
 
+  const radiusSq = entwinedRadius(data) ** 2;
   const out = new Set<string>();
   for (const [key, n] of Object.entries(data.nodes)) {
     if (!isEntwinedEligible(key, n, hiddenKeys)) continue;
-    if (isWithinAnyRadius(n.x!, n.y!, keystonePoints)) out.add(key);
+    if (isWithinAnyRadius(n.x!, n.y!, keystonePoints, radiusSq)) out.add(key);
   }
   return out;
 }
@@ -252,11 +250,16 @@ function isEntwinedEligible(
   return true;
 }
 
-function isWithinAnyRadius(x: number, y: number, points: readonly { x: number; y: number }[]): boolean {
+function isWithinAnyRadius(
+  x: number,
+  y: number,
+  points: readonly { x: number; y: number }[],
+  radiusSq: number,
+): boolean {
   for (const p of points) {
     const dx = x - p.x;
     const dy = y - p.y;
-    if (dx * dx + dy * dy <= MEDIUM_RADIUS_SQ) return true;
+    if (dx * dx + dy * dy <= radiusSq) return true;
   }
   return false;
 }

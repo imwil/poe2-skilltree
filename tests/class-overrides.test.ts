@@ -7,7 +7,7 @@ import { visibleSearchMatches } from '../src/interaction/search';
 import { VERSIONS } from '../src/data/versions';
 
 const load = (version: string) =>
-  normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
+  normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
 
 // Witch and Sorceress share start node 54447. A few positions near it show
 // different passives per class (GGG `overridePairs`): four hops out, the left

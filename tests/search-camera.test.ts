@@ -13,7 +13,7 @@ import { useStore } from '../src/state/store';
 beforeEach(() => useStore.setState(useStore.getInitialState(), true));
 
 it.each([[1280, 720], [390, 844]])('frames a 0.5.5 Witch life result with surrounding context at %s × %s', (width, height) => {
-  const data = normalizeTreeData(JSON.parse(readFileSync('public/trees/0.5.5/data.json', 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync('public/trees/0.5.5/data.json', 'utf8')) as RawTreeData, '0.5.5');
   const matches = filterConstraintHidden(findMatches('life', buildSearchIndex(data)), data, null, new Set());
   expect(matches.length).toBeGreaterThan(1);
   const node = data.nodes[matches[0]!]!;

@@ -374,7 +374,7 @@ describe('variant-choice serialization', () => {
 });
 
 describe('Lessons in War in export 1.0.0', () => {
-  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.0', 'data.json'), 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.0', 'data.json'), 'utf8')) as RawTreeData, '1.0.0');
   const hub = '635';
   const forge = ['52449', '15479', '29066', '15234'];
   const tempest = ['40578', '26959', '54987', '38214'];
@@ -528,7 +528,7 @@ describe('Lessons in War in export 1.0.0', () => {
 });
 
 describe('Defensive Styles and the shared picker in export 1.0.0', () => {
-  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.0', 'data.json'), 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.0', 'data.json'), 'utf8')) as RawTreeData, '1.0.0');
   const hub = '57008';
 
   it('derives the hub and its three style effects as a choice hub', () => {
@@ -647,7 +647,7 @@ describe('Defensive Styles and the shared picker in export 1.0.0', () => {
 });
 
 describe('Path Seeker and the new variant hubs in export 1.0.1', () => {
-  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.1', 'data.json'), 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.1', 'data.json'), 'utf8')) as RawTreeData, '1.0.1');
 
   it('keeps Path Seeker an in-tree multiple-choice hub outside the picker scope', () => {
     expect(data.nodes['16433']!.isMultipleChoice).toBe(true);
@@ -690,7 +690,7 @@ describe('Path Seeker and the new variant hubs in export 1.0.1', () => {
 
 describe('exports without variant hubs', () => {
   it.each(VERSIONS.filter((version) => version !== '1.0.0' && version !== '1.0.1'))('export %s stays inert', (version) => {
-    const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
+    const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData, version);
     expect(data.variantChoiceHubs.size).toBe(0);
     expect(data.variantEffectHubs.size).toBe(0);
     expect(data.variantPlaceholderKeys.size).toBe(0);

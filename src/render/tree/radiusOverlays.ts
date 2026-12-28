@@ -2,20 +2,14 @@ import { Container, Graphics } from 'pixi.js';
 import type { TreeData, VariantChoices } from '../../data/types';
 import type { PathingContext } from '../../interaction/pathingContext';
 import type { MountContext } from './types';
-import { MEDIUM_RADIUS } from '../../interaction/pathing';
+import { entwinedRadius, jewelRingRadii } from '../../data/radii';
 import { ringRadiusForWrap, destroyChildren } from './nodes';
 import { isUnlockConstraintSatisfied } from '../../data/normalize';
 
-/** PoE 2 jewel radii multiplied by the 1.2 passive-tree distance multiplier.
- *  The export doesn't identify the equipped jewel, so show all three tiers.
- *  Each tier gets its own colour so the player can read which radius covers
- *  which nearby nodes. */
-const JEWEL_RADIUS_SMALL = 1200;
-
-const JEWEL_RADIUS_MEDIUM = MEDIUM_RADIUS;
-
-const JEWEL_RADIUS_LARGE = 1560;
-
+// Jewel ring radii come from the version-aware tier table (src/data/radii.ts):
+// Small/Medium/Large × the version's distance multiplier. The export doesn't
+// identify the equipped jewel, so show all three tiers; each tier gets its own
+// colour so the player can read which radius covers which nearby nodes.
 const JEWEL_RING_SMALL_COLOR = 0x80ffc0;
 
 const JEWEL_RING_MEDIUM_COLOR = 0xa0e0ff;
@@ -73,14 +67,15 @@ export function applyJewelOverlay(
   const wrap = wraps.get(hovered.nodeKey);
   if (!wrap) return;
 
-  // Keystone hover, Entwined Realities allocated → visualise the Medium Radius
-  // that defines which non-keystone passives become free-allocatable. Drawn in
-  // the same violet as the unlock-highlight rings so it reads as the same
-  // mechanic. Works for any keystone (allocated or not) for build planning.
+  // Keystone hover, Entwined Realities allocated → visualise the radius that
+  // defines which non-keystone passives become free-allocatable (tier × the
+  // version multiplier — 1380 in 0.5.x, 1260 in 1.0.1). Drawn in the same
+  // violet as the unlock-highlight rings so it reads as the same mechanic.
+  // Works for any keystone (allocated or not) for build planning.
   if (node.isKeystone && pathing?.entwinedActive) {
     const pos = worldContainer.toLocal(wrap.getGlobalPosition());
     const ring = new Graphics()
-      .circle(pos.x, pos.y, MEDIUM_RADIUS)
+      .circle(pos.x, pos.y, entwinedRadius(data))
       .stroke({ color: UNLOCK_RING_COLOR, width: 4, alpha: 0.55 });
     ring.eventMode = 'none';
     layer.addChild(ring);
@@ -93,9 +88,10 @@ export function applyJewelOverlay(
 
   // Draw Large first so the inner rings paint on top — useful when one
   // tier's stroke happens to overlap a notable/keystone the player is reading.
-  addRadiusRing(layer, pos, JEWEL_RADIUS_LARGE, JEWEL_RING_LARGE_COLOR);
-  addRadiusRing(layer, pos, JEWEL_RADIUS_MEDIUM, JEWEL_RING_MEDIUM_COLOR);
-  addRadiusRing(layer, pos, JEWEL_RADIUS_SMALL, JEWEL_RING_SMALL_COLOR);
+  const radii = jewelRingRadii(data);
+  addRadiusRing(layer, pos, radii.large, JEWEL_RING_LARGE_COLOR);
+  addRadiusRing(layer, pos, radii.medium, JEWEL_RING_MEDIUM_COLOR);
+  addRadiusRing(layer, pos, radii.small, JEWEL_RING_SMALL_COLOR);
 
   if (!node.keystonesInRadius) return;
   for (const skillId of node.keystonesInRadius) {

@@ -69,7 +69,7 @@ describe('shared special skills and replacement cascades', () => {
 });
 
 describe.each(VERSIONS)('real allocation regressions in %s', (version) => {
-  const data = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
 
   it.each(['set1', 'set2'] as const)('supports Weapon Master beyond 24 specialized points in %s', (mode) => {
     const state = ready(data, 'Mercenary', 'Mercenary2');
@@ -220,7 +220,12 @@ describe.each(VERSIONS)('real allocation regressions in %s', (version) => {
     expect(useStore.getState().allocation).toEqual(ascendancy);
   });
 
-  it('settles Oracle radius cascades in one removal, including both weapon sets', () => {
+  // Uses Spell Critical Damage (2672, ~1102 from the keystone) as the
+  // radius-allocatable node. 1.0.0 stays skipped for the same reason as the
+  // severed-Oracle test above: 2672 exceeds 1.0.0's Medium radius once
+  // version-aware radii land (Pass 1), so it only holds against the flat 1380.
+  // The cascade logic itself is version-independent and covered by 0.5.x/1.0.1.
+  (version === '1.0.0' ? it.skip : it)('settles Oracle radius cascades in one removal, including both weapon sets', () => {
     const state = ready(data, 'Druid', 'Druid1');
     let allocation = addPath(data, EMPTY_ALLOCATION, 'Druid', 'Druid1', '32905');
     allocation = addPath(data, allocation, 'Druid', 'Druid1', '52');

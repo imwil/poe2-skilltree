@@ -4,7 +4,8 @@ import type { RawTreeData, TreeNode } from '../src/data/types';
 import { frontierKeysFor, normalizeTreeData, startNodeKeyForClass } from '../src/data/normalize';
 import { VERSIONS } from '../src/data/versions';
 import { passiveTooltipNode } from '../src/interaction/passiveEffects';
-import { applyPathAllocation, autoOptionsForPath, bfsShortestPath, computeEntwinedAllocatableKeys, MEDIUM_RADIUS } from '../src/interaction/pathing';
+import { applyPathAllocation, autoOptionsForPath, bfsShortestPath, computeEntwinedAllocatableKeys } from '../src/interaction/pathing';
+import { entwinedRadius } from '../src/data/radii';
 import { buildPathingContext } from '../src/interaction/pathingContext';
 import { computePreviewPathForNode } from '../src/render/tree/nodeInteraction';
 import { buildAllocation, EMPTY_ALLOCATION, removeKey, type Allocation } from '../src/state/allocation';
@@ -18,7 +19,7 @@ import { makeTree } from './fixtures/tree';
 beforeEach(() => useStore.setState(useStore.getInitialState(), true));
 
 describe.each(VERSIONS)('passive effects in export %s', (version) => {
-  const data = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
 
   it.each([
     ['Witch', 'Witch2', '8415', []],
@@ -105,9 +106,12 @@ describe.each(VERSIONS)('passive effects in export %s', (version) => {
 
 describe('Entwined Realities radius eligibility', () => {
   it('uses the boundary while excluding sockets, instilling-only skills and locked nodes', () => {
+    // The fixture pins version 1.0.0 (Medium × 0.84); derive the boundary from
+    // the same source pathing uses so the test tracks radius changes.
+    const r = entwinedRadius(makeTree());
     const data = makeTree({
       '32905': { ascendancyId: 'Druid1' }, '52': { isKeystone: true, x: 0, y: 0 },
-      '2': { x: 1300, y: 0 }, '3': { x: MEDIUM_RADIUS, y: 0 }, '4': { x: MEDIUM_RADIUS + 1, y: 0 },
+      '2': { x: r - 80, y: 0 }, '3': { x: r, y: 0 }, '4': { x: r + 1, y: 0 },
       '5': { x: 10, y: 0, isJewelSocket: true }, '6': { x: 10, y: 0, isBlighted: true },
       '7': { x: 10, y: 0 },
     });

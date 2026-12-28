@@ -40,18 +40,18 @@ edges (26 additional). Classes and ascendancies are unchanged (same 10 classes /
   floating), but the floating ones have no visual or allocation path. The deployed
   cvenzin/poe2-skilltree app excludes them in `normalize.ts`; this branch does not.
 - **Entwined Realities radius text changed** (32905, Druid1): "Medium Radius" →
-  "Very Large Radius". The app's radius constants stay version-independent (flat
-  Medium 1380 for every version) and were **not** adapted — **left as-is with the
-  gap documented** per the 2026-12-28 decision. Data evidence: the maximum
-  node-to-keystone `keystonesInRadius` distance is 1379 in 0.5.5 but only 965 in
-  1.0.0/1.0.1, within identical world coordinates — a 0.7× ratio. This matches
-  POB2's radius tiers (Small 1000, Medium 1150, Large 1300, Very Large 1500) under
-  the distance multiplier: 1.2 for 0.5.x (Medium 1380) versus 0.84 for 1.0.x
+  "Very Large Radius". The app originally kept version-independent radii (flat
+  Medium 1380 for every version) and left the gap documented per a 2026-12-28
+  decision, but that decision was **superseded the same day**: Pass 1 now derives
+  version-aware radii (`src/data/radii.ts` — multiplier keyed by version line,
+  tier parsed from the stat wording). Data evidence: the maximum node-to-keystone
+  `keystonesInRadius` distance is 1379 in 0.5.5 but only 965 in 1.0.0/1.0.1,
+  within identical world coordinates — a 0.7× ratio. This matches POB2's radius
+  tiers (Small 1000, Medium 1150, Large 1300, Very Large 1500) under the distance
+  multiplier: 1.2 for 0.5.x (Medium 1380) versus 0.84 for 1.0.x
   (`PassiveTreeJewelDistanceMultiplier = 0.84` in the current GameConstants
   export; Medium 1150 × 0.84 = 966, matching the data). The 1.0.1 Very Large
-  Entwined radius is therefore 1500 × 0.84 ≈ 1260 world units, while the app
-  draws 1380. The deployed cvenzin app adapts this with version-aware radii; this
-  branch records the mismatch as a known limitation. See
+  Entwined radius is therefore 1500 × 0.84 ≈ 1260 world units. See
   [passive tree effects](passive-tree-effects.md).
 - **72 existing nodes changed**: 49 stat changes, 17 name changes, 4
   `variantEffects` wording-only, 3 `grantedSkill` text, 9 in-edge / 6 out-edge
@@ -120,11 +120,9 @@ console errors and no failed requests):
   for coordinate clicks; these are covered by the regression suite
   (`variant-choice`, `export-compatibility`). Mobile pan/zoom is unchanged.
 
-**Remaining limitations**:
-- Entwined Realities radius: the app keeps 1380 (Medium) for all versions, but
-  1.0.1's stat text says "Very Large" and the 1.0.x data indicates a ~0.7× radius
-  (Medium ≈ 966; Entwined Very Large ≈ 1260). Known mismatch, kept per the
-  2026-12-28 decision; the deployed cvenzin app adapts it.
+**Remaining limitations** (the Entwined Realities radius gap was resolved by
+Pass 1 — version-aware radii; see the mechanics diff above and
+[passive tree effects](passive-tree-effects.md)):
 - The 19 floating campaign-reward nodes are inert (kept in the data per the
   2026-12-28 decision); 7 are variant hubs counted among the 21 picker hubs but
   cannot be allocated or rendered.

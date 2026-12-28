@@ -4,9 +4,9 @@ The bundled GGG exports remain unchanged. Allocation rules and derived tooltip
 values use these adapters for 0.5.0 through 1.0.1. The special-case nodes they
 key on (Hulking Form, Smith's Masterwork) carry identical stats across the
 bundled exports, and the free-skill rules are version-independent. The app's
-radius rules are version-independent too — a flat Medium 1380 for every version —
-but the 1.0.x exports pack smaller radii, so the app overestimates them; see the
-caveat below. Tree-structure differences between versions are recorded in
+radius rules are version-aware — a per-version distance multiplier plus the
+Entwined Realities tier parsed from its stat wording; see the section below.
+Tree-structure differences between versions are recorded in
 [tree-imports.md](tree-imports.md).
 
 ## Free ascendancy skills and unlocks
@@ -136,12 +136,17 @@ regressions live in `tests/variant-choice.test.tsx`.
 ## Entwined Realities and radius previews
 
 PoE 2 radius sizes are Small 1000, Medium 1150, Large 1300 and Very Large 1500
-(base units, per POB2's `data.jewelRadii`). The 0.5.x exports apply a
-passive-tree distance multiplier of 1.2, giving rendered world radii of
-**1200, 1380, 1560 and 1800**. Allocation, cascade retention and the Oracle
-keystone hover ring all use the same Medium radius of 1380.
+(base units, per POB2's `data.jewelRadii`). The exports apply a passive-tree
+distance multiplier that changed between version lines — 1.2 for 0.5.x, 0.84 for
+1.0.x (POB2's `PassiveTreeJewelDistanceMultiplier`) — so the rendered world radii
+are **1200, 1380, 1560 and 1800** in 0.5.x but **840, 966, 1092 and 1260** in
+1.0.x. `src/data/radii.ts` supplies both inputs the export lacks: the multiplier
+is keyed by version line, and the Entwined Realities tier is parsed from the
+notable's stat wording, so a tier change adapts automatically. Allocation, cascade
+retention and the Oracle keystone hover ring all use the resulting version-aware
+radius.
 
-Sources checked on 2026-10-31:
+Sources checked on 2026-10-31, re-verified on 2026-12-28:
 
 - Path of Building PoE 2's [radius table and conversion](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/Modules/Data.lua)
   and [exported game distance multiplier](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/dev/src/Data/Misc.lua).
@@ -149,21 +154,18 @@ Sources checked on 2026-10-31:
   applies Medium radius to normal and notable passives. Jewel sockets,
   ascendancies, keystones, masteries, class starts, instilling-only skills and
   constraint-hidden nodes are excluded from disconnected allocation.
-- The bundled GGG exports' `keystonesInRadius` entries fit inside 1380 world
-  units. They list only one keystone per node, even when circles overlap, so
-  they are a cross-check rather than a complete allocation lookup.
+- The bundled GGG exports' `keystonesInRadius` entries cross-check the multiplier
+  in both directions: the maximum node-to-keystone distance is 1379.4 in 0.5.x
+  (≈ Medium 1380) and 964.7 in 1.0.x (≈ Medium 966), within identical world
+  coordinates. They list only one keystone per node, even when circles overlap,
+  so they are a cross-check rather than a complete allocation lookup.
 
-The 1.0.x exports pack smaller radii. They apply a distance multiplier of 0.84
-(POB2's `PassiveTreeJewelDistanceMultiplier`, from the current GameConstants
-export), giving world radii of 840, 966, 1092 and 1260. The bundled data bears
-this out: the maximum node-to-keystone `keystonesInRadius` distance is 1379 in
-0.5.5 (≈ Medium 1380) but only 965 in 1.0.0 and 1.0.1 (≈ Medium 966), within
-identical world coordinates. The app keeps the flat 1380 for every version (per
-the 2026-12-28 decision), so it overestimates 1.0.x radii — including Entwined
-Realities, whose 1.0.1 stat text changed from "Medium Radius" to "Very Large
-Radius" (≈ 1260 world units in 1.0.x coordinates, versus the 1380 the app draws).
-The deployed cvenzin/poe2-skilltree app adapts this with version-aware radii;
-this branch documents the gap instead. See [tree-imports.md](tree-imports.md).
+Entwined Realities' tier widened in 1.0.1: its stat text (32905, Druid1) changed
+from "Medium Radius" to "Very Large Radius". The parsed tier × multiplier gives
+an effective radius of 1380 in 0.5.x, 966 in 1.0.0 and 1260 in 1.0.1. The
+2026-12-28 decision to keep a flat 1380 was superseded the same day: the app now
+derives version-aware radii, and `tests/radii.test.ts` pins the multiplier, the
+tier per bundled version, and the `keystonesInRadius` geometry band.
 
 Only keystones connected to the class tree grant radius access. Disconnected
 radius allocations survive individually and cannot act as starting points for

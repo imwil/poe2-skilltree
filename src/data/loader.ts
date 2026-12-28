@@ -7,7 +7,7 @@ export async function loadTreeData(version: string): Promise<TreeData> {
   if (!r.ok) throw new Error(`${url}: ${r.status} ${r.statusText}`);
   const raw = (await r.json()) as unknown;
   sanityCheck(raw, version);
-  return normalizeTreeData(raw as RawTreeData);
+  return normalizeTreeData(raw as RawTreeData, version);
 }
 
 // Minimal schema validation — enough to catch a wrong/corrupt file early

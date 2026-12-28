@@ -392,7 +392,7 @@ describe('attribute sharing, persistence and export', () => {
 describe.each(VERSIONS)('attribute compatibility for %s', (version) => {
   it('resolves actual generic nodes, options, gate and atlas icons', () => {
     const raw = JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData;
-    const tree = normalizeTreeData(raw);
+    const tree = normalizeTreeData(raw, version);
     const entry = Object.entries(tree.nodes).find(([, node]) => node.isGenericAttribute)!;
     const gate = Object.entries(tree.nodes).find(([, node]) => node.id === 'AscendancyRanger3Notable9')!;
     expect(entry).toBeDefined();

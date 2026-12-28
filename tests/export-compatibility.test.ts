@@ -16,7 +16,7 @@ interface Atlas {
 
 describe.each(VERSIONS)('bundled export %s', (version) => {
   const folder = resolve('public', 'trees', version);
-  const data = normalizeTreeData(JSON.parse(readFileSync(resolve(folder, 'data.json'), 'utf8')) as RawTreeData);
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve(folder, 'data.json'), 'utf8')) as RawTreeData, version);
 
   it('has valid graph endpoints and starts for every playable class', () => {
     expect(data.playableClassIndices.length).toBeGreaterThan(0);

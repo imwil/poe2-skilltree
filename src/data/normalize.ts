@@ -15,7 +15,7 @@ export function isPassivePlaceholder(node: TreeNode): boolean {
 // always strings. Stringify everything once at load.
 // 1.0.0+ exports omit the top-level `edges` array; reconstruct from node `out` arrays,
 // enriched with orbit data from `connections` when available.
-export function normalizeTreeData(raw: RawTreeData): TreeData {
+export function normalizeTreeData(raw: RawTreeData, version: string): TreeData {
   let edges: Edge[];
   if (raw.edges) {
     edges = raw.edges.map((e) => ({
@@ -176,6 +176,7 @@ export function normalizeTreeData(raw: RawTreeData): TreeData {
 
   return {
     ...raw,
+    version,
     nodes,
     edges,
     nodeBySkillId,

@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('latest tree-version selection', () => {
   it('warns and removes the unavailable Chayula nodes from an exportable 0.5.0 copy', async () => {
-    const readTree = (version: string) => normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
+    const readTree = (version: string) => normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
     const oldTree = readTree('0.5.0');
     useStore.getState().setStatus({ kind: 'ready', version: '0.5.5', data: readTree('0.5.5'), atlases: {} as never });
     const source = { className: 'Monk', ascendancyId: 'Monk3', shared: ['24475', '59759', '60251', '34567'], set1: [], set2: [] };

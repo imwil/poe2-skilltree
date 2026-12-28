@@ -77,7 +77,7 @@ it('clears the radius overlay for Zarokh-style sockets while preserving ordinary
 
 describe.each(VERSIONS)('instilling metadata in %s', (version) => {
   it('resolves every available instilling-only recipe to a bundled game icon', () => {
-    const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
+    const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
     const anoints = Object.values(tree.nodes).filter((node) => node.isBlighted);
     // 0.5.0 has unnamed placeholders; do not backfill newer recipe data.
     // 1.0.x added one more instilling node (18 total; the five recipe-less

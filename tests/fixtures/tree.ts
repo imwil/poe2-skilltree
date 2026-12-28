@@ -32,7 +32,9 @@ export function makeTree(extra: Record<string, Partial<TreeNode>> = {}, rawExtra
       ascendancies: [{ id: 'Witch1', name: 'Test ascendancy', image: '', offsetX: 0, offsetY: 0 }],
     }],
   };
-  return normalizeTreeData(raw);
+  // Pin the synthetic tree to the 1.0.x line so radius-dependent tests derive
+  // boundaries from entwinedRadius(data) instead of a hard-coded constant.
+  return normalizeTreeData(raw, '1.0.0');
 }
 
 export function keys(start: number, count: number): string[] {

@@ -88,7 +88,7 @@ describe('GGG build export', () => {
 
 describe.each(VERSIONS)('GGG export for bundled tree %s', (version) => {
   const raw = JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData;
-  const tree = normalizeTreeData(raw);
+  const tree = normalizeTreeData(raw, version);
 
   it('maps actual passives, weapon sets and ascendancy IDs into the documented format', () => {
     const main = Object.entries(tree.nodes).filter(([key, node]) =>

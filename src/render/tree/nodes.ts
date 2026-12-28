@@ -124,9 +124,17 @@ function rebuildSpriteContents(
   state: NodeState
 ): void {
   destroyChildren(wrap);
-  const sprites = spritesForNode(node, state);
+  const sprites = spritesForNode(node, state, frameAvailability(atlases));
   if (sprites.icon) addSprite(wrap, atlases, sprites.icon.atlas, sprites.icon.key, placeholderDot());
   if (sprites.frame) addSprite(wrap, atlases, sprites.frame.atlas, sprites.frame.key, null);
+}
+
+/** The frame atlas's packed keys, so {@link spritesForNode} can fall back for
+ *  sockets when an export drops the alternate socket artwork. Null before the
+ *  frame atlas loads (boot) — the sprite layer degrades to the icon alone. */
+function frameAvailability(atlases: AtlasBundle): { has(key: string): boolean } | undefined {
+  const atlas = atlases.atlases.get('frame');
+  return atlas ? atlas.textures : undefined;
 }
 
 export function destroyChildren(layer: Container | null): void {
@@ -184,7 +192,7 @@ export function drawNodes(
 }
 
 function buildNodeSprite(node: import('../../data/types').TreeNode, atlases: AtlasBundle): Container | null {
-  const sprites = spritesForNode(node);
+  const sprites = spritesForNode(node, 'idle', frameAvailability(atlases));
   const wrap = new Container();
 
   // Z-order: icon (square 34×34 art) goes UNDER the frame ring so the frame

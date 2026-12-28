@@ -74,9 +74,9 @@ describe.each(VERSIONS)('real allocation regressions in %s', (version) => {
   it.each(['set1', 'set2'] as const)('supports Weapon Master beyond 24 specialized points in %s', (mode) => {
     const state = ready(data, 'Mercenary', 'Mercenary2');
     const base = addPath(data, EMPTY_ALLOCATION, 'Mercenary', 'Mercenary2', '8272');
-    // 1.0.0 restructured the tree; '712' is now only 20 nodes from the frontier,
+    // 1.0.x restructured the tree; '712' is now only 20 nodes from the frontier,
     // so use a farther target ('15083', 40 nodes) to exceed the 24-point cap.
-    const farTarget = version === '1.0.0' ? '15083' : '712';
+    const farTarget = version === '1.0.0' || version === '1.0.1' ? '15083' : '712';
     const next = addPath(data, base, 'Mercenary', 'Mercenary2', farTarget, mode);
     expect(countBudgets(next, 'Mercenary2', data)[mode]).toBeGreaterThan(24);
     expect(effectiveBudgetCaps(next, 'Mercenary2', data)).toEqual({ passive: 123, weaponSet: 124 });
@@ -193,9 +193,9 @@ describe.each(VERSIONS)('real allocation regressions in %s', (version) => {
     expect(countBudgets(useStore.getState().allocation, 'Ranger3', data)).toMatchObject({ shared: 21, ascendancy: 8 });
   });
 
-  // 1.0.0 moved the Flail Damage / Ball and Chain cluster out of its keystone
+  // 1.0.x moved the Flail Damage / Ball and Chain cluster out of its keystone
   // radius, so this severed-keystone scenario no longer reproduces.
-  (version === '1.0.0' ? it.skip : it)('refunds a severed Oracle keystone and radius dependants, preserving each bucket on undo', () => {
+  (version === '1.0.0' || version === '1.0.1' ? it.skip : it)('refunds a severed Oracle keystone and radius dependants, preserving each bucket on undo', () => {
     const state = ready(data, 'Druid', 'Druid1');
     state.requestNodeAllocation('32905', data);
     const ascendancy = useStore.getState().allocation;

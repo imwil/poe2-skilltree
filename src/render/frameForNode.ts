@@ -25,8 +25,18 @@ export interface NodeSprites {
  * PoE only changes the **frame** between preview and allocated — the icon
  * art switches once (idle → bright) and stays bright. The "intense blue"
  * preview look comes from the CanAllocate frame's pre-rendered art.
+ *
+ * `frames` (when supplied) lets jewel sockets fall back: the 1.0.0c/1.0.1
+ * export dropped the alternate socket artwork (`JewelSocketAlt*`), so where
+ * it is absent the socket uses the `JewelFrame*` bezel that the atlas still
+ * packs. Callers without an atlas context keep the preferred keys; the sprite
+ * layer then degrades to the icon alone instead of throwing.
  */
-export function spritesForNode(node: TreeNode, state: NodeState = 'idle'): NodeSprites {
+export function spritesForNode(
+  node: TreeNode,
+  state: NodeState = 'idle',
+  frames?: { has(key: string): boolean },
+): NodeSprites {
   // Masteries are PoE 1 leftover data — PoE 2 does not have a mastery system
   // (as of 0.5.0). 359 mastery nodes still exist in the export but their
   // `icon` paths aren't packed into any atlas, so they have no usable visual.
@@ -39,7 +49,11 @@ export function spritesForNode(node: TreeNode, state: NodeState = 'idle'): NodeS
     return { icon: null, frame: null };
   }
 
-  const frameKey = pickFrameKey(node, state);
+  // 1.0.0c/1.0.1 dropped the alternate socket artwork. Prefer it where still
+  // available; otherwise fall back to the JewelFrame bezel the atlas packs.
+  const frameKey = node.isJewelSocket && frames && !frames.has('frame:JewelSocketAltNormal')
+    ? suffixedFrame('Jewel', state)
+    : pickFrameKey(node, state);
   const icon = pickIcon(node, state);
   return {
     icon,

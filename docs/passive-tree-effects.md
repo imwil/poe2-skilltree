@@ -1,10 +1,13 @@
 # Passive effects on tree planning
 
 The bundled GGG exports remain unchanged. Allocation rules and derived tooltip
-values use these adapters for 0.5.0 through 1.0.0. The special-case nodes they
-key on (Hulking Form, Smith's Masterwork) carry identical stats in the 1.0.0
-export, and the radius and free-skill rules are version-independent; tree-structure
-differences between versions are recorded in [tree-imports.md](tree-imports.md).
+values use these adapters for 0.5.0 through 1.0.1. The special-case nodes they
+key on (Hulking Form, Smith's Masterwork) carry identical stats across the
+bundled exports, and the free-skill rules are version-independent. The app's
+radius rules are version-independent too — a flat Medium 1380 for every version —
+but the 1.0.x exports pack smaller radii, so the app overestimates them; see the
+caveat below. Tree-structure differences between versions are recorded in
+[tree-imports.md](tree-imports.md).
 
 ## Free ascendancy skills and unlocks
 
@@ -97,6 +100,11 @@ has no variant hubs, so the system stays inert there. The older
 `isMultipleChoice` + option-node hub (Traditions of Combat) keeps its own
 encoding and rules.
 
+1.0.1 raises the variant-hub count to twenty-one (fourteen connected — including
+every ascendancy hub — plus seven floating campaign-reward hubs that cannot be
+allocated or rendered) and restores Path Seeker (16433) as a second old-style
+option-node hub next to Traditions of Combat. See [tree-imports.md](tree-imports.md).
+
 Allocating the hub opens the skill picker with the pending path; choosing a
 skill commits hub and choice as one undoable edit. A path can cross several
 unchosen hubs — Defensive Styles (57008) sits behind Formative Years (30726) —
@@ -127,9 +135,10 @@ regressions live in `tests/variant-choice.test.tsx`.
 
 ## Entwined Realities and radius previews
 
-PoE 2 radius sizes are Small 1000, Medium 1150 and Large 1300, multiplied by
-the passive-tree distance multiplier of 1.2. The corresponding rendered world
-radii are **1200, 1380 and 1560**. Allocation, cascade retention and the Oracle
+PoE 2 radius sizes are Small 1000, Medium 1150, Large 1300 and Very Large 1500
+(base units, per POB2's `data.jewelRadii`). The 0.5.x exports apply a
+passive-tree distance multiplier of 1.2, giving rendered world radii of
+**1200, 1380, 1560 and 1800**. Allocation, cascade retention and the Oracle
 keystone hover ring all use the same Medium radius of 1380.
 
 Sources checked on 2026-10-31:
@@ -143,6 +152,18 @@ Sources checked on 2026-10-31:
 - The bundled GGG exports' `keystonesInRadius` entries fit inside 1380 world
   units. They list only one keystone per node, even when circles overlap, so
   they are a cross-check rather than a complete allocation lookup.
+
+The 1.0.x exports pack smaller radii. They apply a distance multiplier of 0.84
+(POB2's `PassiveTreeJewelDistanceMultiplier`, from the current GameConstants
+export), giving world radii of 840, 966, 1092 and 1260. The bundled data bears
+this out: the maximum node-to-keystone `keystonesInRadius` distance is 1379 in
+0.5.5 (≈ Medium 1380) but only 965 in 1.0.0 and 1.0.1 (≈ Medium 966), within
+identical world coordinates. The app keeps the flat 1380 for every version (per
+the 2026-12-28 decision), so it overestimates 1.0.x radii — including Entwined
+Realities, whose 1.0.1 stat text changed from "Medium Radius" to "Very Large
+Radius" (≈ 1260 world units in 1.0.x coordinates, versus the 1380 the app draws).
+The deployed cvenzin/poe2-skilltree app adapts this with version-aware radii;
+this branch documents the gap instead. See [tree-imports.md](tree-imports.md).
 
 Only keystones connected to the class tree grant radius access. Disconnected
 radius allocations survive individually and cannot act as starting points for

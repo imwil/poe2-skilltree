@@ -70,9 +70,9 @@ describe.each(VERSIONS)('passive effects in export %s', (version) => {
 
   it('previews, commits, restores and cascades real nodes beyond the former radius in every mode', () => {
     // Older exports: Shock Chance sits 1328 units from Oasis (inside the 1380
-    // medium radius). 1.0.0 moved Oasis away from Shock Chance, so use Deep
+    // medium radius). 1.0.x moved Oasis away from Shock Chance, so use Deep
     // Chalice, which is still inside Oasis's radius, as the dependent node.
-    const radiusNode = version === '1.0.0' ? '4914' : '4';
+    const radiusNode = version === '1.0.0' || version === '1.0.1' ? '4914' : '4';
     const start = startNodeKeyForClass('Druid', data);
     const roots = frontierKeysFor(data, 'Druid', 'Druid1');
     let base = EMPTY_ALLOCATION;

@@ -256,7 +256,7 @@ describe('Manifold Master in export 1.0.0', () => {
 });
 
 describe('exports without Manifold Master', () => {
-  it.each(VERSIONS.filter((version) => version !== '1.0.0'))('export %s derives no Mastery keys and stays inert', (version) => {
+  it.each(VERSIONS.filter((version) => version !== '1.0.0' && version !== '1.0.1'))('export %s derives no Mastery keys and stays inert', (version) => {
     const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
     expect(data.weaponMasteryAnchorKey).toBeNull();
     expect(data.weaponMasteryKeys.size).toBe(0);

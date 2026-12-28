@@ -80,8 +80,9 @@ describe.each(VERSIONS)('instilling metadata in %s', (version) => {
     const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData);
     const anoints = Object.values(tree.nodes).filter((node) => node.isBlighted);
     // 0.5.0 has unnamed placeholders; do not backfill newer recipe data.
-    // 1.0.0 added one more instilling node (18 total).
-    const expectedCount = version === '0.5.0' ? 0 : version === '1.0.0' ? 18 : 17;
+    // 1.0.x added one more instilling node (18 total; the five recipe-less
+    // Sinister sockets normalize away in every 1.0.x export).
+    const expectedCount = version === '0.5.0' ? 0 : version.startsWith('1.0') ? 18 : 17;
     expect(anoints).toHaveLength(expectedCount);
     for (const node of anoints) {
       expect(node.recipe).toHaveLength(3);

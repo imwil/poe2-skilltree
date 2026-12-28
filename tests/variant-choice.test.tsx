@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { RawTreeData, TreeNode, TreeData } from '../src/data/types';
 import { displayNode } from '../src/data/classOverrides';
 import { computeConstraintHiddenKeys, frontierKeysFor, normalizeTreeData } from '../src/data/normalize';
+import { hubOfOption, optionsOfHub } from '../src/interaction/pathing';
 import { VERSIONS } from '../src/data/versions';
 import { allAllocated, buildAllocation } from '../src/state/allocation';
 import { buildPathingContext } from '../src/interaction/pathingContext';
@@ -645,8 +646,50 @@ describe('Defensive Styles and the shared picker in export 1.0.0', () => {
   });
 });
 
+describe('Path Seeker and the new variant hubs in export 1.0.1', () => {
+  const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', '1.0.1', 'data.json'), 'utf8')) as RawTreeData);
+
+  it('keeps Path Seeker an in-tree multiple-choice hub outside the picker scope', () => {
+    expect(data.nodes['16433']!.isMultipleChoice).toBe(true);
+    expect(data.nodes['16433']!.isMultipleChoiceVariant).toBeUndefined();
+    expect(data.variantChoiceHubs.has('16433')).toBe(false);
+    expect(data.variantChoiceHubs.has('34566')).toBe(false); // Traditions of Combat
+    expect(optionsOfHub(data, '16433').sort()).toEqual(['12795', '57253']);
+    expect(hubOfOption(data, '57253')).toBe('16433');
+    expect(hubOfOption(data, '12795')).toBe('16433');
+    expect(data.nodes['57253']!.isMultipleChoiceOption).toBe(true);
+    expect(data.nodes['12795']!.isMultipleChoiceOption).toBe(true);
+  });
+
+  it('counts the 21 picker hubs, including the seven 1.0.1 additions', () => {
+    expect(data.variantChoiceHubs.size).toBe(21);
+    for (const hub of ['635', '30726', '57008', '7855', '22820', '30762', '52660', '61559', '61963', '64768']) {
+      expect(data.variantChoiceHubs.has(hub), hub).toBe(true);
+    }
+  });
+
+  it('commits Path Seeker with its first option and swaps without the picker', () => {
+    const state = ready(data, 'Ranger', 'Ranger3');
+    // Clicking the hub itself points at its options — the 0.5.x behaviour.
+    state.requestNodeAllocation('16433', data);
+    expect(useStore.getState().variantEditor).toBeNull();
+    expect(useStore.getState().validationMessage).toBe('Select an option connected to this skill.');
+    // The option node commits the hub alongside it — no picker anywhere.
+    state.requestNodeAllocation('57253', data);
+    expect(useStore.getState().variantEditor).toBeNull();
+    expect(useStore.getState().allocation.shared.has('16433')).toBe(true);
+    expect(useStore.getState().allocation.shared.has('57253')).toBe(true);
+    // Choosing the other option evicts the first, mirroring the 0.5.x behaviour.
+    // The swap is one removal, so it goes through the removal review.
+    state.requestNodeAllocation('12795', data);
+    if (useStore.getState().pendingRemoval) useStore.getState().confirmRemoval();
+    expect(useStore.getState().allocation.shared.has('57253')).toBe(false);
+    expect(useStore.getState().allocation.shared.has('12795')).toBe(true);
+  });
+});
+
 describe('exports without variant hubs', () => {
-  it.each(VERSIONS.filter((version) => version !== '1.0.0'))('export %s stays inert', (version) => {
+  it.each(VERSIONS.filter((version) => version !== '1.0.0' && version !== '1.0.1'))('export %s stays inert', (version) => {
     const data = normalizeTreeData(JSON.parse(readFileSync(resolve('public', 'trees', version, 'data.json'), 'utf8')) as RawTreeData);
     expect(data.variantChoiceHubs.size).toBe(0);
     expect(data.variantEffectHubs.size).toBe(0);

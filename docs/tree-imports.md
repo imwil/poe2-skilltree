@@ -1,5 +1,136 @@
 # Tree export imports
 
+## 1.0.1
+
+- Source: GGG export commit [`1a72b08b75823aae3110523a81f164a99511e7e7`](https://github.com/grindinggear/poe2-skilltree-export/commit/1a72b08b75823aae3110523a81f164a99511e7e7) (2026-12-23T21:32:56Z).
+- Commit: `1a72b08b75823aae3110523a81f164a99511e7e7` (2026-12-23).
+- Tag: none. GitHub's latest published release/tag still points to `1.0.0` (`73854d1`); this commit was pushed without a matching release. The live 1.0.1 patch (released 2026-12-23) is corroborated by multiple mirrors (game8, dsogaming, dadsofexile, mgn.gg); the official GGG forum thread could not be located — the Early Access forum listing appears cached as of mid-December. (Forum thread 606867 is PoE 1's 1.0.1 notes from 2013, not PoE 2.)
+- Imported on: 2026-12-26.
+- Destination: `public/trees/1.0.1/`, copied from the immutable commit's source archive.
+- `data.json` SHA-256: `568b170cc9eccdefd9a83aef051d8e047eafca1badd6016e0e77e22a839e4e9b`.
+- All 42 files (data.json, 40 assets, README) are preserved unmodified and verified byte-for-byte against the staged archive (`diff -r` clean).
+
+The 1.0.1 export becomes the default version. 1.0.0, 0.5.5, 0.5.2, 0.5.1, and
+0.5.0 remain available for existing shared builds and saved configurations.
+
+Compared with 1.0.0, the export has 5,630 nodes (38 added, 1 removed) and 6,638
+edges (26 additional). Classes and ascendancies are unchanged (same 10 classes /
+22 ascendancies, including Duelist and Shadow).
+
+### Tree-modifying mechanics changes vs 1.0.0
+
+- **Path Seeker restored** (16433, Ranger3). It returns to the old-style
+  `isMultipleChoice` encoding with real in-tree option nodes: `out` is
+  `["36676", "57253", "12795"]` (Passive Points, Path of the Warrior, Path of the
+  Sorceress), the two +4-passive option clusters return (groups 2012 / 2007), and
+  downstream nodes 38646 / 3936 / 4739 / 44871 are rewired through the options.
+  This reverses the 1.0.0 removal, which the 1.0.0c hotfix (2026-12-17, upstream
+  `c3f507b`) addressed as "Path Seeker not functioning". The old-style
+  direct-pick flow in `src/interaction/pathing.ts` handles it; the options route
+  into other regions. See [passive tree effects](passive-tree-effects.md).
+- **Shaper of Winter removed** (18849) — the only removed node. Shaper of Storms
+  (39640) now connects `out: ["29398"]`, matching the 1.0.1 Shaper merge.
+- **19 floating campaign-reward nodes added**, all with `QuestFlagRewardPassive*`
+  ids, no icon, no edges, and `isFree` (12 plain + 7 variant hubs: Tattoo of
+  Ngamahu 7855, Clan Relics 22820, Tattoo of Tawhoa 30762, Venom Draught 52660,
+  Tattoo of Tasalio 61559, Karui Lesson 61963, Goddess of Justice 64768). These
+  are granted outside the tree by quest flags; the app cannot allocate or render
+  them. **Kept inert** in the bundled data (byte-identical export) per the
+  2026-12-28 decision — they raise the picker-hub count to 21 (14 connected + 7
+  floating), but the floating ones have no visual or allocation path. The deployed
+  cvenzin/poe2-skilltree app excludes them in `normalize.ts`; this branch does not.
+- **Entwined Realities radius text changed** (32905, Druid1): "Medium Radius" →
+  "Very Large Radius". The app's radius constants stay version-independent (flat
+  Medium 1380 for every version) and were **not** adapted — **left as-is with the
+  gap documented** per the 2026-12-28 decision. Data evidence: the maximum
+  node-to-keystone `keystonesInRadius` distance is 1379 in 0.5.5 but only 965 in
+  1.0.0/1.0.1, within identical world coordinates — a 0.7× ratio. This matches
+  POB2's radius tiers (Small 1000, Medium 1150, Large 1300, Very Large 1500) under
+  the distance multiplier: 1.2 for 0.5.x (Medium 1380) versus 0.84 for 1.0.x
+  (`PassiveTreeJewelDistanceMultiplier = 0.84` in the current GameConstants
+  export; Medium 1150 × 0.84 = 966, matching the data). The 1.0.1 Very Large
+  Entwined radius is therefore 1500 × 0.84 ≈ 1260 world units, while the app
+  draws 1380. The deployed cvenzin app adapts this with version-aware radii; this
+  branch records the mismatch as a known limitation. See
+  [passive tree effects](passive-tree-effects.md).
+- **72 existing nodes changed**: 49 stat changes, 17 name changes, 4
+  `variantEffects` wording-only, 3 `grantedSkill` text, 9 in-edge / 6 out-edge
+  changes, and 2 position changes. Cross-checked against the 1.0.1 patch notes
+  (Explosives Expert 27417, Infinite Incantation 64037, Harmony of Elements
+  16395, Prospero's Pact moved to 9609, and the trap changes).
+- **Jewel-socket artwork dropped.** 1.0.1 `frame.json` packs 31 frames (down 9
+  from 1.0.0's 40): all six `JewelSocketClusterAlt*` and three `JewelSocketAlt*`
+  frames are removed, while the three `JewelFrame*` bezels remain. The 67
+  jewel-socket nodes still exist.
+
+Counts: `isFree` 10 → 29, old-style `isMultipleChoice` hubs 1 → 2,
+`isMultipleChoiceVariant` hubs 15 → 21, `isMultipleChoiceOption` nodes 3 → 5,
+`skillOverrides` 324 → 337.
+
+### Compatibility changes
+
+- `src/data/versions.ts`: `VERSIONS` and `DEFAULT_VERSION` updated to include
+  1.0.1 as the default.
+- `src/render/frameForNode.ts`: `spritesForNode(node, state, frames?)` lets jewel
+  sockets fall back to the `JewelFrame*` bezel when `JewelSocketAltNormal` is
+  absent from the atlas. 0.5.x and 1.0.0 keep their original `JewelSocketAlt*`
+  artwork (the fallback only triggers when the keys are missing).
+- `src/render/tree/nodes.ts`: `frameAvailability` wires the atlas frame set into
+  `spritesForNode` so the fallback can test key presence.
+- No top-level or node schema fields were added; the 1.0.0 structure is unchanged.
+
+### Test updates
+
+- `tests/variant-choice.test.tsx`: new 1.0.1 suite — Path Seeker old-style outside
+  picker scope (direct pick), 21 picker hubs, direct-pick commit + option-swap
+  flow.
+- `tests/export-compatibility.test.ts`: resolves every rendered frame key against
+  the packed atlas (validates the JewelFrame fallback for 1.0.1).
+- `tests/build-rules.test.ts`: weapon-Master far target includes 1.0.1;
+  severed-Oracle refund skipped for 1.0.0 and 1.0.1.
+- `tests/passive-effects.test.ts`: radius-dependent node `4914` for 1.0.x.
+- `tests/instilling.test.ts`: expected Blighted count 18 for `1.0*`.
+- `tests/variant-choice.test.tsx` and `tests/weapon-masteries.test.ts`: inert
+  filters exclude 1.0.0 and 1.0.1.
+- The 7 skipped tests are the 1.0.0-only Path Seeker/Pathfinder scenarios (5) plus
+  severed-Oracle refunds for 1.0.0 and 1.0.1 (2); those scenarios are dead in
+  1.0.x because the Flail cluster moved.
+
+### Verification status
+
+- **`npm test`: passed** — 541 passed, 7 skipped (548 total) across 35 files.
+- **`npm run build`: passed** (tsc + vite).
+- **`npm run lint`: passed** (oxlint, no findings).
+- Data checks: 5,630 nodes / 6,638 edges reconstruct from `out` arrays; all 42
+  files byte-identical to the staged archive; SHA-256 recorded above.
+
+**Browser verification: passed** (Vite dev server, in-app preview browser; no
+console errors and no failed requests):
+- 1.0.1 loads as the default on a clean state (no saved build or share hash):
+  Game patch = 1.0.1, the version selector lists all six versions, the default
+  class (Witch) loads, and the tree renders.
+- Every 1.0.1 atlas request succeeds: 100 requests, 0 failures (frame.json,
+  skills.json, skills-disabled.json, class backgrounds, data.json).
+- Version switching round-trips: 1.0.1 → 0.5.5 (10 requests to 0.5.5 assets, 0
+  errors) → back to 1.0.1 (0 errors, 0 failed requests).
+- A leftover autosaved 1.0.0 draft correctly shows "Patch 1.0.1 available /
+  Update a copy", confirming `DEFAULT_VERSION` is 1.0.1.
+- Not covered in-browser: canvas node interactions (Path Seeker direct pick,
+  variant picker, jewel-socket frames) — the Pixi canvas is not DOM-addressable
+  for coordinate clicks; these are covered by the regression suite
+  (`variant-choice`, `export-compatibility`). Mobile pan/zoom is unchanged.
+
+**Remaining limitations**:
+- Entwined Realities radius: the app keeps 1380 (Medium) for all versions, but
+  1.0.1's stat text says "Very Large" and the 1.0.x data indicates a ~0.7× radius
+  (Medium ≈ 966; Entwined Very Large ≈ 1260). Known mismatch, kept per the
+  2026-12-28 decision; the deployed cvenzin app adapts it.
+- The 19 floating campaign-reward nodes are inert (kept in the data per the
+  2026-12-28 decision); 7 are variant hubs counted among the 21 picker hubs but
+  cannot be allocated or rendered.
+- The 7 skipped scenarios have no direct 1.0.x coverage; the underlying mechanics
+  remain covered by older-version runs and synthetic-tree unit tests.
+
 ## 1.0.0
 
 - Source: [GGG release 1.0.0 "Conqueror's of Wraeclast"](https://github.com/grindinggear/poe2-skilltree-export/releases/tag/1.0.0).

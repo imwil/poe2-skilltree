@@ -44,10 +44,14 @@ describe.each(VERSIONS)('bundled export %s', (version) => {
       expect(atlases.has(`background-${data.classes[index]!.name.toLowerCase()}`)).toBe(true);
     }
     const missing: string[] = [];
+    // Sockets fall back to JewelFrame* where an export drops the alternate
+    // socket artwork (1.0.0c+), so resolve keys against the packed frames.
+    const frameAtlas = atlases.get('frame');
+    const frames = { has: (key: string) => Boolean(frameAtlas?.frames[key]) };
     for (const [key, node] of Object.entries(data.nodes)) {
       if (node.ascendancyId && !data.playableAscendancyIds.has(node.ascendancyId)) continue;
       for (const state of ['idle', 'preview', 'allocated'] as const) {
-        const sprites = spritesForNode(node, state);
+        const sprites = spritesForNode(node, state, frames);
         for (const sprite of [sprites.icon, sprites.frame]) {
           if (sprite && !atlases.get(sprite.atlas)?.frames[sprite.key]) missing.push(`${key}/${state}/${sprite.key}`);
         }

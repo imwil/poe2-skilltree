@@ -193,20 +193,25 @@ describe.each(VERSIONS)('real allocation regressions in %s', (version) => {
     expect(countBudgets(useStore.getState().allocation, 'Ranger3', data)).toMatchObject({ shared: 21, ascendancy: 8 });
   });
 
-  // 1.0.x moved the Flail Damage / Ball and Chain cluster out of its keystone
-  // radius, so this severed-keystone scenario no longer reproduces.
-  (version === '1.0.0' || version === '1.0.1' ? it.skip : it)('refunds a severed Oracle keystone and radius dependants, preserving each bucket on undo', () => {
+  // 1.0.x moved the Flail Damage / Ball and Chain cluster out of Zealot's Oath's
+  // radius, so 0.5.x anchors on Flail Damage (33393, ~1302 from the keystone)
+  // while 1.0.x uses Spell Critical Damage (2672, ~1102 — in radius for 1.0.x).
+  // The severing connector (50084) and keystone (52) are unchanged across
+  // versions. 1.0.0 stays skipped: 2672 exceeds 1.0.0's Medium radius once
+  // version-aware radii land (Pass 1), so it only holds against the flat 1380.
+  (version === '1.0.0' ? it.skip : it)('refunds a severed Oracle keystone and radius dependants, preserving each bucket on undo', () => {
+    const radiusNode = version === '1.0.1' ? '2672' : '33393';
     const state = ready(data, 'Druid', 'Druid1');
     state.requestNodeAllocation('32905', data);
     const ascendancy = useStore.getState().allocation;
     state.requestNodeAllocation('52', data);
     state.setAllocationMode('set1');
-    state.requestNodeAllocation('33393', data);
-    expect(useStore.getState().allocation.set1).toEqual(new Set(['33393']));
+    state.requestNodeAllocation(radiusNode, data);
+    expect(useStore.getState().allocation.set1).toEqual(new Set([radiusNode]));
     state.setAllocationMode('shared');
     const before = useStore.getState().allocation;
     state.requestRemoval('50084', data);
-    expect(useStore.getState().pendingRemoval?.proposal.removed).toEqual(expect.arrayContaining(['50084', '52', '33393']));
+    expect(useStore.getState().pendingRemoval?.proposal.removed).toEqual(expect.arrayContaining(['50084', '52', radiusNode]));
     state.confirmRemoval();
     expect(useStore.getState().allocation).toEqual(ascendancy);
     state.undo();

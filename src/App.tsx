@@ -66,7 +66,12 @@ export default function App() {
         // Static atlases don't depend on the data — load them in parallel with
         // `data.json` so the slow WebP decode overlaps the JSON fetch/parse.
         // Critical: a failure here means we can't render, so it propagates.
-        const staticReady = Promise.all(STATIC_ATLAS_NAMES.map((n) => atlases.ensure(n)));
+        // The app-owned central frame atlas joins them: every version draws the
+        // central ring (FRAME_ART_ATLAS_NAME), so it loads unconditionally.
+        const staticReady = Promise.all([
+          ...STATIC_ATLAS_NAMES.map((n) => atlases.ensure(n)),
+          atlases.ensureFrameArt(),
+        ]);
         staticReady.catch(() => { /* real handling at the await below */ });
 
         // The boot class is known without the parsed data — the share hash now

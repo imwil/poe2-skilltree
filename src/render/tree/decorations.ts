@@ -1,5 +1,5 @@
 import { Container, TilingSprite, Sprite } from 'pixi.js';
-import { getFrame } from '../atlas';
+import { getFrame, FRAME_ART_ATLAS_NAME } from '../atlas';
 import type { AtlasBundle } from '../atlas';
 import type { WorldSize } from './types';
 import type { TreeData } from '../../data/types';
@@ -87,7 +87,12 @@ function tryGetFrame(atlases: AtlasBundle, atlasName: string, frameKey: string) 
  *
  *  In-game this is two stacked layers: `MainCircle` is the base ring,
  *  `MainCircleActive` is a glow/highlight overlay rendered on top. Both are
- *  always visible regardless of whether an ascendancy is picked. */
+ *  always visible regardless of whether an ascendancy is picked.
+ *
+ *  The frames come from the app-owned frame-art atlas — PoB2's game-file
+ *  extraction (BGTree/BGTreeActive) replacing the export `group-background`
+ *  ring art, under the same frame keys — so the look matches PoB2's tree
+ *  centre (frame over a 1500-unit class disc ≈ our FRAME_TO_RING_RATIO). */
 export function drawMainCircle(
   parent: Container,
   atlases: AtlasBundle,
@@ -115,7 +120,7 @@ function addRingSprite(
   width: number,
   rotation: number
 ): void {
-  const tex = tryGetFrame(atlases, 'group-background', frameKey);
+  const tex = tryGetFrame(atlases, FRAME_ART_ATLAS_NAME, frameKey);
   if (!tex) return;
   const sprite = new Sprite(tex);
   sprite.anchor.set(0.5);
@@ -123,9 +128,10 @@ function addRingSprite(
   sprite.width = width;
   sprite.height = width;
   sprite.rotation = rotation;
-  // MainCircle and MainCircleActive are drawn above the nodes layer so their
-  // ornamental ring isn't occluded by class-start node frames. Mark them
-  // non-interactive so they don't absorb clicks on nodes underneath.
+  // The frame layer attaches below the node layer (PoB2's draw order: BGTree
+  // first, passive nodes on top), so the ornamental band never occludes
+  // quest-reward nodes or their badges and the class-start discs sit on top of
+  // it. Still non-interactive: pure decoration, never absorbs clicks.
   sprite.eventMode = 'none';
   parent.addChild(sprite);
 }

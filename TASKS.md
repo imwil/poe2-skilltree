@@ -166,6 +166,74 @@
   (PoB2 PR #2970 rendering/pathing semantics); `public/quest-art/ATTRIBUTION.md`;
   Pass 2 section above (policy history).
 
+## Central circle frame — replace with PoB2's BGTree art (2026-12-30)
+
+- **Goal**: The tree's central circle frame looks different from PoB2; user asked to
+  replace ours with PoB2's frame art (PoB2 extracts `BGTree`/`BGTreeActive` from GGG
+  game files; our ring came from the GGG export's `group-background` atlas).
+  User then flagged quest-reward nodes rendering wrong over the new band — root cause:
+  the new art's band covers ~56–66% of quest-node discs when drawn above nodes (old
+  art: 0–14%), so the frame moved below the nodes (PoB2's draw order).
+- **Status**: done — art, wiring, z-order fix, tests, docs, browser verification
+  complete; committed on `import-1.0.1-fix-picker-scope`.
+- **Done**:
+  - `scripts/gen-frame-art.mjs`: splits PoB2's `ascendancy-background_4008_4008_BC7.dds`
+    array (BGTree = layer 2, BGTreeActive = layer 1, 1-based per `ddsCoords`), crops the
+    3999×3999 layers, downscales to 2000×2000, shelf-packs one WebP at scale 0.5 with
+    the export's frame keys (`startNode:MainCircle` / `startNode:MainCircleActive`) and
+    layout — like-for-like replacement. WebP quality 85 (~745 KB): lossless lands at
+    ~1.75 MB for imperceptible BC7 block noise (verified side-by-side 2026-12-30);
+    quality ≥90 jumps back to ~1.7 MB. Replaces the 473 KB export atlas weight-wise.
+  - `public/frame-art/` (app-owned, outside `public/trees/` — exports stay byte-intact):
+    `frame-art.json`, `frame-art.webp`, `ATTRIBUTION.md`. PoB2 pinned at `1c42e596`.
+  - `src/render/atlas.ts`: `FRAME_ART_ATLAS_NAME` / `loadFrameArtAtlas` /
+    `AtlasBundle.ensureFrameArt`; `group-background` removed from `STATIC_ATLAS_NAMES`
+    (no longer fetched, ~470 KB/version; files stay bundled).
+  - `src/render/tree/decorations.ts`: `addRingSprite` reads the frame-art atlas; geometry
+    unchanged (`FRAME_TO_RING_RATIO` 1.36 ≈ PoB2's 2000-frame over 1500-disc; PoB2 draw
+    code confirmed: disc 1500², BGTreeActive 2000² rotated, BGTree 2000² on top).
+  - `src/App.tsx`: `ensureFrameArt()` joins `staticReady` (every version draws the ring).
+  - `tests/frame-art.test.ts` (7 tests): atlas integrity (keys/size/bounds/WebP canvas via
+    sharp), like-for-like export contract across all versions, static-list exclusion,
+    `drawMainCircle` wiring (frame-art draws 2 layers; group-background draws none).
+  - GitNexus impact pre-edit: `drawMainCircle` + `buildAtlasBundle` both **LOW** risk.
+  - Z-order fix (user report: quest nodes wrong over the new band): `src/render/tree/
+    mount.ts` attaches the backdrop + main-circle frame via a new exported
+    `addClassDependentLayers(worldContainer, ctx)` *before* masteries/edges/nodes —
+    PoB2's draw order (BGTree first, passive nodes on top); `ascendancyLayer` stays
+    after the main-tree layers. Rationale: the new band covers ~56–66% of quest-node
+    discs when drawn above nodes (old art: 0–14%); with frame below, the 95.5%-opaque
+    quest disc (center alpha 255) fully covers the band like the PoB2 reference.
+    `tests/scene-zorder.test.ts` (1 test) pins the attachment order.
+  - Root cause of the "still wrong" report: Vite HMR re-rendered `TreeCanvas` but the
+    already-mounted Pixi scene kept the old child order — render-module changes need
+    a full page reload. After reload both idle and allocated quest hubs render over
+    the band correctly (verified against the user's PoB2 reference image).
+- **Verification**:
+  - `npm test`: **passed** — 615 passed / 7 skipped (622 total), 39 files (+8: 7
+    frame-art + 1 scene-zorder). `npm run build`: **passed**. `npm run lint`: **passed**.
+  - Browser (Vite 5188 + in-app preview, Sorceress 1.0.1): **passed** — frame-art atlas
+    fetched 200, ring sprites draw (atlas present, textures OK, 2 children); idle Venom
+    Draught hub (three vials) renders opaque over the band, matching the PoB2 reference;
+    allocated hub shows the chosen icon + GoldenNumber badge fully visible over the
+    band; class disc + ornaments render at deep zoom (rotation geometry unchanged,
+    wiring pinned by tests); zero console errors throughout. Witch 1.0.0 saved build
+    also renders the new band (art is version-independent). Vite stopped after; test
+    build copies deleted, user's build (`fe7d21c3` "My build" Witch) restored as active.
+  - Note: at tree-wide zoom the thin dark band is subtle; judged at deep zoom.
+- **Commit**: pre-commit `detect-changes --scope all`: 7 files / 22 symbols / 2 flows,
+  risk **medium** — affected flows (`DrawMainCircle → GetFrame`, `DrawMainCircle →
+  ClassStartAngle`) are pinned by `frame-art.test.ts` + `scene-zorder.test.ts`, both
+  green. Commit "Replace central circle frame with PoB2's BGTree art, drawn under
+  the nodes" (12 files, +565/−18) on `import-1.0.1-fix-picker-scope`. GitNexus
+  index rebuilt (`analyze --force`: 3,217 nodes / 8,002 edges / 98 clusters / 266
+  flows). Left uncommitted as before: `AGENTS.md` gitnexus section (tooling, also in
+  `stash@{0}`), `.agents/`, `.claude/`, `CLAUDE.md`. `frame-compare-tmp/` scratch
+  deleted.
+- **References**: `/tmp/opencode/pob2/` (tree.json, `ab4008.dds` → canonical DDS name,
+  quality comparison PNGs); PoB2 draw code: `src/Classes/PassiveTreeView.lua` lines
+  699–727 at `1c42e596` (BGTree at ~693–727, node loops after at 976/1027).
+
 ## Remaining limitations — planned follow-up passes
 
 Three passes. Pass 3 is done (landed on `import-1.0.1-fix-picker-scope`, since it

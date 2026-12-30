@@ -51,26 +51,24 @@ export async function mount(
   viewport.addChild(worldContainer);
 
   // Z-order (back → front):
-  //   tile background  →  ascendancy backdrop disc  →  masteries  →
-  //   main-tree edges  →  main-tree nodes  →  main circle frame  →
+  //   tile background  →  ascendancy backdrop disc  →  main circle frame  →
+  //   masteries  →  main-tree edges  →  main-tree nodes  →
   //   ascendancy edges + nodes (overlay)  →  jewel overlay  →  search rings
   // The class/ascendancy-dependent layers (backdrop, main circle, ascendancy
   // overlay) live in dedicated empty containers so swapContext can clear and
   // re-populate them without rebuilding the rest of the scene.
   drawBackground(worldContainer, atlases, world);
 
-  const backdropLayer = new Container();
-  worldContainer.addChild(backdropLayer);
-  ctx.backdropLayer = backdropLayer;
+  // Attached before the tree is drawn so the central frame renders under the
+  // nodes — PoB2's draw order (BGTree first, passive nodes on top).
+  addClassDependentLayers(worldContainer, ctx);
 
   ctx.redrawMasteries = drawMasteries(worldContainer, atlases, data);
   ctx.redrawMainEdges = drawEdges(worldContainer, data, ctx);
   const drawn = drawNodes(worldContainer, atlases, data, ctx);
 
-  const mainCircleLayer = new Container();
-  worldContainer.addChild(mainCircleLayer);
-  ctx.mainCircleLayer = mainCircleLayer;
-
+  // Ascendancy edges + nodes overlay — attached after the main-tree layers so
+  // it paints on top of them. Populated by swapContext.
   const ascendancyLayer = new Container();
   worldContainer.addChild(ascendancyLayer);
   ctx.ascendancyLayer = ascendancyLayer;
@@ -237,4 +235,24 @@ export async function mount(
   const loop = startRenderLoop(app, viewport, () => searchPulsing);
   ctx.requestRender = loop.requestRender;
   ctx.removeRenderLoop = loop.destroy;
+}
+
+/**
+ * Creates and attaches the class-dependent decorative layers — the backdrop
+ * disc and the central circle frame — into dedicated empty containers so
+ * {@link swapContext} can clear and re-populate them without rebuilding the
+ * scene. Attached *before* the tree layers (masteries/edges/nodes) so the
+ * frame renders under the nodes: PoB2's draw order (BGTree first, passive
+ * nodes on top). That keeps quest-reward nodes and their choice badges fully
+ * visible over the frame's ornamental band, and lets the class-start discs
+ * sit on top of the ring ornaments — the same composition PoB2 shows.
+ */
+export function addClassDependentLayers(worldContainer: Container, ctx: MountContext): void {
+  const backdropLayer = new Container();
+  worldContainer.addChild(backdropLayer);
+  ctx.backdropLayer = backdropLayer;
+
+  const mainCircleLayer = new Container();
+  worldContainer.addChild(mainCircleLayer);
+  ctx.mainCircleLayer = mainCircleLayer;
 }

@@ -83,15 +83,17 @@ function parseScale(raw: string | number | undefined): number {
 export const STATIC_ATLAS_NAMES = [
   'background',
   'frame',
-  'group-background',
   'mastery-effect-active',
   'mastery-effect-disabled',
   'skills-disabled',
   'skills',
 ] as const;
-// Deliberately omitted (shipped by the export but never sampled here, ~440 KB):
+// Deliberately omitted (shipped by the export but never sampled here):
 //   'jewel', 'jewel-radius' — this planner doesn't model jewels (see normalize.ts).
 //   'line'                  — edges are drawn procedurally with Pixi Graphics, not sprites.
+//   'group-background'      — the central ring renders from the app-owned
+//     frame-art atlas (see FRAME_ART_ATLAS_NAME) instead; the export copy stays
+//     bundled byte-intact but is no longer fetched (~470 KB per version).
 // Add back here if jewel/line-sprite rendering is implemented.
 
 export interface AtlasBundle {
@@ -112,6 +114,10 @@ export interface AtlasBundle {
    *  dedupe/teardown semantics as {@link ensure}. Only needed when the tree
    *  has quest reward passives (`TreeData.questRewardKeys`). */
   ensureQuestArt: () => Promise<boolean>;
+  /** Load the central circle frame atlas (app-owned, not version-scoped). Same
+   *  dedupe/teardown semantics as {@link ensure}. Every version draws the
+   *  central ring, so App.tsx loads this unconditionally at boot. */
+  ensureFrameArt: () => Promise<boolean>;
   /** Destroy every sub-texture and unload every TextureSource. Call on version switch. */
   destroy: () => void;
 }
@@ -144,6 +150,17 @@ export const QUEST_ATLAS_NAME = 'quest';
 
 export function loadQuestAtlas(): Promise<LoadedAtlas> {
   return loadAtlas(`${import.meta.env.BASE_URL}quest-art/quest.json`, QUEST_ATLAS_NAME);
+}
+
+/** The central circle frame atlas (all versions). App-owned art packed by
+ *  `scripts/gen-frame-art.mjs` from PoB2's game-file extraction of the tree's
+ *  BGTree/BGTreeActive frames — it replaces the export `group-background`
+ *  MainCircle/MainCircleActive ring art (same frame keys, same packed layout),
+ *  and lives outside `public/trees/` so the GGG exports stay byte-intact. */
+export const FRAME_ART_ATLAS_NAME = 'frame-art';
+
+export function loadFrameArtAtlas(): Promise<LoadedAtlas> {
+  return loadAtlas(`${import.meta.env.BASE_URL}frame-art/frame-art.json`, FRAME_ART_ATLAS_NAME);
 }
 
 /** The `background-<class>` atlas name for a class. The single source of truth
@@ -208,6 +225,7 @@ export function buildAtlasBundle(version: string, initial: LoadedAtlas[]): Atlas
     totalFrames,
     ensure: (name) => attach(name, () => loadAtlases(version, [name]).then(([atlas]) => atlas)),
     ensureQuestArt: () => attach(QUEST_ATLAS_NAME, loadQuestAtlas),
+    ensureFrameArt: () => attach(FRAME_ART_ATLAS_NAME, loadFrameArtAtlas),
     destroy: () => {
       destroyed = true;
       destroyAtlases(loaded);

@@ -108,6 +108,10 @@ export interface AtlasBundle {
    * fetch fails — callers that render decoration should swallow it.
    */
   ensure: (name: string) => Promise<boolean>;
+  /** Load the quest reward atlas (app-owned, not version-scoped). Same
+   *  dedupe/teardown semantics as {@link ensure}. Only needed when the tree
+   *  has quest reward passives (`TreeData.questRewardKeys`). */
+  ensureQuestArt: () => Promise<boolean>;
   /** Destroy every sub-texture and unload every TextureSource. Call on version switch. */
   destroy: () => void;
 }
@@ -131,6 +135,15 @@ export async function loadAtlases(
 ): Promise<LoadedAtlas[]> {
   const baseUrl = `${import.meta.env.BASE_URL}trees/${version}/assets`;
   return Promise.all(names.map((name) => loadAtlas(`${baseUrl}/${name}.json`, name)));
+}
+
+/** The quest reward atlas (1.0.1+). App-owned art packed by
+ *  `scripts/gen-quest-art.mjs` — it lives outside `public/trees/` so the GGG
+ *  exports stay byte-intact, which means it is NOT version-scoped. */
+export const QUEST_ATLAS_NAME = 'quest';
+
+export function loadQuestAtlas(): Promise<LoadedAtlas> {
+  return loadAtlas(`${import.meta.env.BASE_URL}quest-art/quest.json`, QUEST_ATLAS_NAME);
 }
 
 /** The `background-<class>` atlas name for a class. The single source of truth
@@ -159,39 +172,42 @@ export function buildAtlasBundle(version: string, initial: LoadedAtlas[]): Atlas
     totalFrames += atlas.textures.size;
   }
 
-  // Dedupe concurrent `ensure(name)` calls so a quick A→B→A class switch (or
+  // Dedupe concurrent loads by atlas name so a quick A→B→A class switch (or
   // an eager boot load racing the first render) issues at most one request.
   const inFlight = new Map<string, Promise<boolean>>();
   let destroyed = false;
+
+  const attach = (name: string, load: () => Promise<LoadedAtlas | undefined>): Promise<boolean> => {
+    if (atlases.has(name)) return Promise.resolve(false);
+    const existing = inFlight.get(name);
+    if (existing) return existing;
+
+    const p = load().then((atlas) => {
+      inFlight.delete(name);
+      // Bundle was torn down (version switch) mid-load — don't attach to a
+      // dead bundle; release the texture we just decoded instead.
+      if (destroyed || !atlas) {
+        if (atlas) destroyAtlases([atlas]);
+        return false;
+      }
+      if (atlases.has(name)) return false; // raced with another caller
+      loaded.push(atlas);
+      atlases.set(atlas.name, atlas);
+      bundle.totalFrames += atlas.textures.size;
+      return true;
+    });
+    // Drop the in-flight entry on failure too, so a later retry can re-request.
+    p.catch(() => inFlight.delete(name));
+    inFlight.set(name, p);
+    return p;
+  };
 
   const bundle: AtlasBundle = {
     version,
     atlases,
     totalFrames,
-    ensure: (name) => {
-      if (atlases.has(name)) return Promise.resolve(false);
-      const existing = inFlight.get(name);
-      if (existing) return existing;
-
-      const p = loadAtlases(version, [name]).then(([atlas]) => {
-        inFlight.delete(name);
-        // Bundle was torn down (version switch) mid-load — don't attach to a
-        // dead bundle; release the texture we just decoded instead.
-        if (destroyed || !atlas) {
-          if (atlas) destroyAtlases([atlas]);
-          return false;
-        }
-        if (atlases.has(name)) return false; // raced with another caller
-        loaded.push(atlas);
-        atlases.set(atlas.name, atlas);
-        bundle.totalFrames += atlas.textures.size;
-        return true;
-      });
-      // Drop the in-flight entry on failure too, so a later retry can re-request.
-      p.catch(() => inFlight.delete(name));
-      inFlight.set(name, p);
-      return p;
-    },
+    ensure: (name) => attach(name, () => loadAtlases(version, [name]).then(([atlas]) => atlas)),
+    ensureQuestArt: () => attach(QUEST_ATLAS_NAME, loadQuestAtlas),
     destroy: () => {
       destroyed = true;
       destroyAtlases(loaded);

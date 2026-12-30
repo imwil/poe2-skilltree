@@ -127,6 +127,11 @@ export interface TreeNode {
   isMultipleChoiceVariant?: boolean;
   /** The skills a variant hub offers, in export order. */
   variantEffects?: VariantEffect[];
+  /** Quest reward passive (1.0.1): a floating node granted by a quest flag —
+   *  graph-disconnected, allocated free and only in Main. Seven of them are
+   *  variant-choice hubs. Derived from the `QuestFlagRewardPassive*` id prefix
+   *  in normalization; see `TreeData.questRewardKeys`. */
+  isQuestReward?: boolean;
   group: number;
   orbit: number;
   orbitIndex: number;
@@ -245,4 +250,9 @@ export interface TreeData extends Omit<RawTreeData, 'edges'> {
    *  pathing — once the hub is allocated and its choice recorded. Derived
    *  structurally in normalization, so stat wording can change safely. */
   variantPlaceholderKeys: ReadonlySet<string>;
+  /** Keys of the quest reward passives (1.0.1): floating, graph-disconnected
+   *  nodes granted by completing quests. Allocated free and only in Main;
+   *  the connectivity cascade treats each as its own walk root so they are
+   *  never pruned. Seven are variant-choice hubs. Empty in ≤1.0.0. */
+  questRewardKeys: ReadonlySet<string>;
 }

@@ -1,6 +1,6 @@
 import type { TreeData, VariantChoices } from '../data/types';
 import { frontierKeysFor, startNodeKeyForClass } from '../data/normalize';
-import { allAllocated, bucketOf, removeKey, type Allocation, type AllocationMode } from '../state/allocation';
+import { addKeysToBucket, allAllocated, bucketOf, removeKey, type Allocation, type AllocationMode } from '../state/allocation';
 import { allocationBudgetError, countBudgets } from '../state/budgets';
 import { multipleChoiceAllocationError, revalidateAllocation, weaponMasteryAllocationError } from '../state/buildRules';
 import { buildPathingContext, type PathingContext } from './pathingContext';
@@ -41,7 +41,13 @@ export function proposeNodeEdit(key: string, data: TreeData, state: ProposalStat
   let next: Allocation;
   let path: readonly string[] = [];
   if (bucket) next = removeKey(state.allocation, key);
-  else {
+  else if (data.questRewardKeys.has(key)) {
+    // Quest rewards float outside the graph — there is no path to walk, and
+    // the game grants them to the character rather than a weapon set: Main only.
+    if (state.allocationMode !== 'shared') return 'Quest rewards are allocated in Main.';
+    path = [key];
+    next = addKeysToBucket(state.allocation, [key], 'shared');
+  } else {
     if (state.allocationMode !== 'shared' && !mastery && (node.isKeystone || node.isJewelSocket || node.ascendancyId))
       return 'Keystones, jewel sockets, and ascendancy skills must be allocated in Main.';
     const ctx = suppliedPathing ?? buildPathingContext(data, startNodeKeyForClass(state.className, data),

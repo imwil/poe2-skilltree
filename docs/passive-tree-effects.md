@@ -101,8 +101,8 @@ has no variant hubs, so the system stays inert there. The older
 encoding and rules.
 
 1.0.1 raises the variant-hub count to twenty-one (fourteen connected — including
-every ascendancy hub — plus seven floating campaign-reward hubs that cannot be
-allocated or rendered) and restores Path Seeker (16433) as a second old-style
+every ascendancy hub — plus seven floating campaign-reward hubs, see the quest
+section below) and restores Path Seeker (16433) as a second old-style
 option-node hub next to Traditions of Combat. See [tree-imports.md](tree-imports.md).
 
 Allocating the hub opens the skill picker with the pending path; choosing a
@@ -132,6 +132,39 @@ Verified against the bundled 1.0.0 export (hub 635, its three variant effects,
 the twelve gated support nodes, the four warband placeholders, hub 57008's
 three stat-only style effects, and all fifteen picker hubs) on 2026-12-25;
 regressions live in `tests/variant-choice.test.tsx`.
+
+## Quest reward passives (1.0.1)
+
+The 1.0.1 export adds nineteen floating campaign-reward nodes
+(`QuestFlagRewardPassive*` ids: 12 plain, 7 variant-choice hubs) with no edges,
+no icon, and `isFree`. Normalization derives `TreeData.questRewardKeys` from
+the id prefix; ≤1.0.0 exports have none and every quest branch stays inert.
+
+Allocation is a planner convenience mirroring the in-game grant/refund flow —
+players do not technically finish quests:
+
+- **Direct allocation, Main only.** `proposeNodeEdit` skips pathing for quest
+  keys (`path = [key]`, shared bucket); weapon-set modes are rejected with
+  "Quest rewards are allocated in Main." `isFree` keeps them point-free, and
+  the PASSIVE_CAP 123 figure already includes quest rewards.
+- **Never pruned.** Each allocated quest key seeds `pruneTreeToReachable` as
+  its own walk root, so the connectivity cascade (edits, revalidation,
+  snapshot reconcile) keeps them alongside connected passives.
+- **Choice picking.** The seven hubs are variant-choice hubs like the
+  connected ones: clicking allocates and opens the picker; the recorded choice
+  drives the icon swap (three hubs — Clan Relics, Venom Draught, Goddess of
+  Justice — have distinct per-option art) and the GoldenNumber badge. Refunding
+  a plain node uses the normal `requestRemoval` flow.
+
+Rendering bypasses the class/ascendancy display swap (the export's quest
+`skillOverrides` rows carry blank icons) and draws from the app-owned atlas at
+`public/quest-art/` — icons, bonus discs, and GoldenNumber 1/2/3 badges
+extracted from GGG game files via the PoB2 project (attribution in
+`public/quest-art/ATTRIBUTION.md`, generator `scripts/gen-quest-art.mjs`).
+Draw order matches PoB2: disc under icon, icon above, badge on top for an
+allocated hub with a recorded choice. The atlas loads at boot only when
+`questRewardKeys` is non-empty, and load failures propagate like the static
+atlases. Regressions live in `tests/quest-rewards.test.ts`.
 
 ## Entwined Realities and radius previews
 

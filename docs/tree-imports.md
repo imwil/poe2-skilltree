@@ -34,11 +34,17 @@ edges (26 additional). Classes and ascendancies are unchanged (same 10 classes /
   ids, no icon, no edges, and `isFree` (12 plain + 7 variant hubs: Tattoo of
   Ngamahu 7855, Clan Relics 22820, Tattoo of Tawhoa 30762, Venom Draught 52660,
   Tattoo of Tasalio 61559, Karui Lesson 61963, Goddess of Justice 64768). These
-  are granted outside the tree by quest flags; the app cannot allocate or render
-  them. **Kept inert** in the bundled data (byte-identical export) per the
-  2026-12-28 decision — they raise the picker-hub count to 21 (14 connected + 7
-  floating), but the floating ones have no visual or allocation path. The deployed
-  cvenzin/poe2-skilltree app excludes them in `normalize.ts`; this branch does not.
+  are granted outside the tree by quest flags. **Implemented on this branch**
+  (2026-12-30): normalization derives `TreeData.questRewardKeys` from the id
+  prefix; allocation is direct (no path) and Main-only; the 7 variant hubs use
+  the existing picker; each allocated quest key seeds the connectivity cascade
+  as its own walk root so it is never pruned. Rendering uses app-owned art in
+  `public/quest-art/` (icons, bonus discs, GoldenNumber 1/2/3 badges extracted
+  from GGG game files via the PoB2 project — see `public/quest-art/ATTRIBUTION.md`
+  and `scripts/gen-quest-art.mjs`), because the export's quest `skillOverrides`
+  rows carry blank icons and the GGG release ships no tree art for them. The
+  deployed cvenzin/poe2-skilltree app excludes them in `normalize.ts`; this
+  branch does not. See [passive tree effects](passive-tree-effects.md).
 - **Entwined Realities radius text changed** (32905, Druid1): "Medium Radius" →
   "Very Large Radius". The app originally kept version-independent radii (flat
   Medium 1380 for every version) and left the gap documented per a 2026-12-28
@@ -125,18 +131,16 @@ Pass 1 — version-aware radii; see the mechanics diff above and
 [passive tree effects](passive-tree-effects.md)):
 - **37 disconnected nodes** (kept visible per the 2026-12-28 decision; the vision
   is a fully passive tree planner where players can see all nodes for information):
-  - **19 `QuestFlagRewardPassive*`**: disconnected in export, but players interact
-    via **refund feature** to reselect choices in-game. Future: allow players to
-    freely allocate these 19 nodes and pick their choices (not technically finishing
-    quests). 7 are variant hubs counted among the 21 picker hubs but cannot be
-    allocated yet.
+  - **19 `QuestFlagRewardPassive*`**: **implemented** — free allocation in Main,
+    choice picking for the 7 variant hubs, real in-game art (see the mechanics
+    diff above). Players still do not technically "finish quests"; allocation is
+    a planner convenience, mirroring the in-game refund/reselect flow.
   - **10 `DeliriumAnoint_*`**: disconnected in export, but players allocate via
     **anoint feature** on equipment (mostly amulets). Future: show what could
-    potentially be anointed in game.
+    potentially be anointed in game (user will decide when to implement).
 - **Project vision**: full planner including passive tree + equipment + skills, to
   become a web-based Path of Building (PoB) replacement for theory build crafting.
-  Quest reward allocation and anointing support are future work (user will decide
-  when to implement).
+  Anointing support is future work (user will decide when to implement).
 - The 7 skipped scenarios have no direct 1.0.x coverage; the underlying mechanics
   remain covered by older-version runs and synthetic-tree unit tests.
 

@@ -1,9 +1,10 @@
 import type { TreeData, TreeNode, VariantChoices } from '../../data/types';
-import { getFrame } from '../atlas';
+import { getFrame, QUEST_ATLAS_NAME } from '../atlas';
 import type { AtlasBundle } from '../atlas';
 import { Container, Rectangle, Graphics, Sprite } from 'pixi.js';
 import { spritesForNode } from '../frameForNode';
 import type { NodeState } from '../frameForNode';
+import { questOptionIndex, questSpritesForNode } from '../questArt';
 import { displayNode } from '../../data/classOverrides';
 import type { ClusterInfo } from './geometry';
 import type { MountContext } from './types';
@@ -39,6 +40,19 @@ export function applyNodeStates(
     const next = computeNodeState(key, allocated, previewSet);
     const original = data.nodes[key];
     if (!original) continue;
+    if (original.isQuestReward) {
+      // Quest rewards draw from the app-owned quest atlas (disc under icon,
+      // icon above, GoldenNumber badge on top for allocated choice hubs).
+      // The class/ascendancy display swap is bypassed — the export's quest
+      // override rows carry blank icons, and the badge depends on the
+      // recorded choice, which only the quest path resolves.
+      const optionIndex = questOptionIndex(original, variantChoices[key]);
+      const visualKey = `quest:${next}:${optionIndex ?? ''}`;
+      if (prevStates.get(key) === visualKey) continue;
+      rebuildQuestContents(wrap, key, atlases, next, optionIndex);
+      prevStates.set(key, visualKey);
+      continue;
+    }
     const node = attributeNode(spriteNode(data, atlases, key, className, ascendancyId, next, variantChoices),
       choices[key] ?? (next === 'preview' ? defaultChoice ?? undefined : undefined), data);
     const visualKey = `${next}:${node.icon ?? ''}`;
@@ -129,6 +143,25 @@ function rebuildSpriteContents(
   if (sprites.frame) addSprite(wrap, atlases, sprites.frame.atlas, sprites.frame.key, null);
 }
 
+/** Quest reward contents: bonus disc (bottom), icon above it, and the
+ *  GoldenNumber choice badge on top for allocated hubs — the same z-order
+ *  PoB2 uses. Missing frames drop individually (`addSprite` catches), so a
+ *  partial atlas degrades to fewer sprites instead of throwing. */
+function rebuildQuestContents(
+  wrap: Container,
+  key: string,
+  atlases: AtlasBundle,
+  state: NodeState,
+  optionIndex: number | null
+): void {
+  destroyChildren(wrap);
+  const sprites = questSpritesForNode(key, state, optionIndex);
+  if (!sprites) return;
+  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null);
+  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot());
+  if (sprites.numberKey) addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.numberKey, null);
+}
+
 /** The frame atlas's packed keys, so {@link spritesForNode} can fall back for
  *  sockets when an export drops the alternate socket artwork. Null before the
  *  frame atlas loads (boot) — the sprite layer degrades to the icon alone. */
@@ -151,7 +184,7 @@ export function drawOverlayNodes(
   ctx: MountContext,
 ): void {
   for (const entry of cluster.nodes) {
-    const wrap = buildNodeSprite(entry.node, atlases);
+    const wrap = buildNodeSprite(entry.node, atlases, entry.key);
     if (!wrap) continue;
     wrap.position.set(entry.x - cluster.cx, entry.y - cluster.cy);
     attachNodeInteraction(wrap, entry.key, data, ctx);
@@ -179,7 +212,7 @@ export function drawNodes(
     if (node.x === undefined || node.y === undefined) continue;
     if (node.ascendancyId) continue; // main tree only
 
-    const wrap = buildNodeSprite(node, atlases);
+    const wrap = buildNodeSprite(node, atlases, key);
     if (!wrap) continue;
     wrap.position.set(node.x, node.y);
     attachNodeInteraction(wrap, key, data, ctx);
@@ -191,17 +224,27 @@ export function drawNodes(
   return drawn;
 }
 
-function buildNodeSprite(node: import('../../data/types').TreeNode, atlases: AtlasBundle): Container | null {
-  const sprites = spritesForNode(node, 'idle', frameAvailability(atlases));
+function buildNodeSprite(node: TreeNode, atlases: AtlasBundle, key: string): Container | null {
   const wrap = new Container();
 
-  // Z-order: icon (square 34×34 art) goes UNDER the frame ring so the frame
-  // masks the icon's square corners. Reversed = icon corners stick out and
-  // the node looks like a rectangle. Each texture already encodes design-time
-  // size via its `orig` rect (atlas loader applies `meta.scale`), so no extra
-  // scale is needed here.
-  if (sprites.icon) addSprite(wrap, atlases, sprites.icon.atlas, sprites.icon.key, placeholderDot());
-  if (sprites.frame) addSprite(wrap, atlases, sprites.frame.atlas, sprites.frame.key, null);
+  if (node.isQuestReward) {
+    // Idle build: disc + base icon from the quest atlas. The GoldenNumber
+    // badge only appears once the hub is allocated with a recorded choice —
+    // `applyNodeStates` adds it on the state swap.
+    const sprites = questSpritesForNode(key, 'idle', null);
+    if (!sprites) return null;
+    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null);
+    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot());
+  } else {
+    // Z-order: icon (square 34×34 art) goes UNDER the frame ring so the frame
+    // masks the icon's square corners. Reversed = icon corners stick out and
+    // the node looks like a rectangle. Each texture already encodes design-time
+    // size via its `orig` rect (atlas loader applies `meta.scale`), so no extra
+    // scale is needed here.
+    const sprites = spritesForNode(node, 'idle', frameAvailability(atlases));
+    if (sprites.icon) addSprite(wrap, atlases, sprites.icon.atlas, sprites.icon.key, placeholderDot());
+    if (sprites.frame) addSprite(wrap, atlases, sprites.frame.atlas, sprites.frame.key, null);
+  }
 
   if (wrap.children.length === 0) return null;
 

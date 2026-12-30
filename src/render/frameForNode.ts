@@ -65,8 +65,12 @@ export function spritesForNode(
  *  masteries (PoE 1 leftover) and icon-less placeholder/connector nodes (e.g.
  *  the dangling stubs off some ascendancy notables like Acolyte of Chayula's
  *  "Chayula's Gift") render nothing. Edges touching such a node are suppressed
- *  in TreeCanvas so we never draw a connection line into empty space. */
+ *  in TreeCanvas so we never draw a connection line into empty space.
+ *  Quest reward passives (1.0.1) always draw — from the app-owned quest
+ *  atlas (`questArt.ts`), not the export atlases, so the icon-less skip
+ *  above doesn't apply to them. */
 export function nodeHasVisual(node: TreeNode): boolean {
+  if (node.isQuestReward) return true;
   const { icon, frame } = spritesForNode(node);
   return icon !== null || frame !== null;
 }

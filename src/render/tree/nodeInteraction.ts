@@ -123,6 +123,8 @@ export function computePreviewPathForNode(
 ): readonly string[] | null {
   const node = data.nodes[nodeKey];
   if (!pathing || !node || node.isBlighted || node.isAscendancyStart || node.isMultipleChoice || pathing.allAllocated.has(nodeKey)) return null;
+  // Quest rewards float outside the graph — the preview is the node itself.
+  if (data.questRewardKeys.has(nodeKey)) return [nodeKey];
   return allocationPath(data, pathing, mode, nodeKey)?.path ?? null;
 }
 

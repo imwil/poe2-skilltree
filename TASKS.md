@@ -71,6 +71,101 @@
     `src/render/frameForNode.ts` + `src/render/tree/nodes.ts` (jewel fallback).
   - Skill: `.agents/skills/update-poe2-tree/SKILL.md` (import procedure).
 
+## Quest Reward Passives (1.0.1) — implementation
+
+- **Goal**: Make the 19 floating `QuestFlagRewardPassive*` nodes in 1.0.1 fully usable —
+  free allocation in Main, choice picking for the 7 variant hubs — rendered with the real
+  in-game art (icons, bonus discs, GoldenNumber 1/2/3 badges). Replaces the Pass 2
+  "inert/deferred" placeholder; rides `import-1.0.1-fix-picker-scope`.
+- **Status**: done — implementation, tests, docs, and browser verification complete;
+  committed on `import-1.0.1-fix-picker-scope`.
+- **Done**:
+  - Investigation: 19 nodes = 12 plain rewards + 7 variant-choice hubs (already in
+    `variantChoiceHubs`, so the picker intercept works); export rows carry `icon: ""`,
+    `isFree: true`, no edges; `skillOverrides` rows for quest effects have `icon: ""`
+    (display swap can't provide art). Option effect ids match PoB2's `options[].effectId`
+    order exactly (generator enforces this).
+  - Settled design (2026-12-30): derive `questRewardKeys` in `normalize.ts` via the
+    `QuestFlagRewardPassive` id prefix (empty set on ≤1.0.0 → graceful degradation);
+    direct allocation in `proposeNodeEdit` (`path=[key]`, shared bucket, Main-only);
+    allocated quest keys seed `pruneTreeToReachable` as independent walk roots; hover
+    preview `[key]`; `isFree` already budget-free. PoB2 PR #2970 rendering semantics:
+    disc below icon, icon above, GoldenNumber on top only for allocated hubs with a
+    recorded choice (1-based); pathing rule `isFreeAllocate and no links → path={node}`.
+  - Core edits (uncommitted): `types.ts` (`isQuestReward`, `TreeData.questRewardKeys`),
+    `normalize.ts` (derivation + spread-copy), `nodeActions.ts` (direct-allocation branch),
+    `pathing.ts` (`walkRoots` seeding), `nodeInteraction.ts` (hover preview).
+  - Art extraction (PoB2 repo @ `1c42e596f2306aa6a456bae393bdf51070f0472b`,
+    `src/TreeData/1_0/`): `tree.json` node→art mapping for all 19 nodes; BC7 DDS arrays
+    `skills(-disabled)_168_168` (24 icon layers), `group-background_188_188` (3 discs),
+    `group-background_108_108` (GoldenNumber 1-3). Custom DDS array header decoded:
+    u32@20 = total data bytes, u32@140 = layer count, 148-byte header; per-layer =
+    data/layers; wrapper = unpatched header + layer bytes (ImageMagick decodes fine).
+    `ddsCoords` rects: icon 159², disc 179², number 99² (all +0+0; content top-left).
+  - `scripts/gen-quest-art.mjs`: validates PoB2↔export (counts, ids, isFree, option
+    order, overlay key set, GoldenNumber set), splits+decodes layers via magick, crops
+    with `ddsCoords`, resizes to pack sizes (icon 67, disc 74, number 43; atlas scale
+    0.5 → 134/148/86 design units ≈ PoB2 targets 72/80/46 × the ~1.85 world factor),
+    shelf-packs one magick-composited lossless WebP (pixel-exact — sharp's premultiplied
+    composite rounds ±1 on soft edges, so magick does the composite), writes
+    `public/quest-art/{quest.json,quest.webp,ATTRIBUTION.md}` + generated
+    `src/render/questArtData.ts` (per-node icon, per-option icons in `variantEffects`
+    order, per-state disc frames baked from PoB2 `nodeOverlay`: unalloc→idle,
+    path→preview, alloc→allocated; plain rewards idle on `bonusbg`, hubs on
+    `bonusbgbuttonnormal`).
+  - Atlas output verified: 30 frames, 512×318 canvas, 98 KB lossless WebP; 12 spot-check
+    frames across all kinds/positions compare **AE 0** (pixel-exact) against the
+    visually-verified per-layer PNGs; whole-atlas contact sheet reviewed.
+- **Done (cont.)**:
+  - Wiring complete: `atlas.ts` (`QUEST_ATLAS_NAME`, `loadQuestAtlas`, bundle
+    `ensureQuestArt` via shared `attach` helper keeping dedupe/destroyed semantics),
+    `App.tsx` (awaits quest atlas when `data.questRewardKeys.size > 0`, failures
+    propagate), `src/render/questArt.ts` (`questOptionIndex`, `questSpritesForNode`),
+    `nodes.ts` (quest branch in `applyNodeStates` + `buildNodeSprite(key)`; disc under
+    icon, number on top; `visualKey = quest:<state>:<optionIndex>`), `frameForNode.ts`
+    (`nodeHasVisual` true for quest nodes).
+  - `tests/quest-rewards.test.ts` (33 tests): per-version derivation vs raw id-prefix
+    count (19 in 1.0.1, 0 elsewhere; floating/free/positioned; 12+7 split), art-map
+    compatibility (keys match, frames packed, option order), direct allocation + free
+    budget, Main-only rejection (set1/set2), refund, cascade survival, hover preview,
+    store-level picker flow on a real 1.0.1 hub (pending → chooseVariant → commit),
+    sprite selection (icon swap, badge, defensive fallbacks), reconcileSnapshot
+    round-trip with quest keys + choice.
+  - Docs: `tree-imports.md` (1.0.1 mechanics diff + remaining limitations updated),
+    `passive-tree-effects.md` (new "Quest reward passives (1.0.1)" section; stale
+    "cannot be allocated" line in Lessons in War fixed).
+- **Verification**: `tsc` clean; `npm test` **passed** — 607 passed / 7 skipped
+  (614 total, +33 from the new file); `npm run build` **passed** (dist includes
+  `quest-art/`); `npm run lint` **passed**. GitNexus still blocked (index storage
+  version); test suite is the gate.
+- **Browser check (2026-12-30, Vite 5188 + in-app preview, Druid 1.0.1)**: **passed** —
+  `quest.json` fetched 200, 0 console errors throughout. Clan Relics hub (22820) renders
+  with real art (disc + relic icon); search rings + frames it. Canvas click → picker
+  (Kabala/Sun Clan Relic) → chose Kabala → GoldenNumber "1" badge, Passives 0/123, undo
+  enabled; re-click reopens picker with the choice pressed; switched to Sun → badge "2",
+  tooltip "No points refunded". Gemcrust Skull (55625, plain) via Alt+Enter inspector →
+  "Allocate path" → shared bucket, 0 points; inspector again → "Remove node" → refunded.
+  Weapon Sets + Set 1 → inspector shows "Quest rewards are allocated in Main." localStorage
+  snapshot round-trips shared + `variantChoices {22820: …}`. Legacy 0.5.5 renders cleanly
+  (no quest nodes, no errors, no quest-art requests); the version-switch copy dialog is
+  pre-existing behavior. Test-created build copies deleted; user's saved builds restored
+  to the pre-check state. Vite stopped after. Note: coordinate clicks on small floating
+  nodes were unreliable (ring-position estimation); the Alt+Enter inspector drove the
+  plain-node checks instead.
+- **Commit**: quest files (`src/`×11, `tests/quest-rewards.test.ts`,
+  `scripts/gen-quest-art.mjs`, `public/quest-art/`, docs×2, this `TASKS.md`) on
+  `import-1.0.1-fix-picker-scope`. Left uncommitted as before: `AGENTS.md` gitnexus
+  section (tooling, also in `stash@{0}`), `.agents/`, `.claude/`, `CLAUDE.md`.
+  GitNexus index rebuilt (`analyze --force`, was storage-version-blocked); pre-commit
+  `detect-changes --scope all`: 20 files / 126 symbols / 87 flows, risk **critical** —
+  expected breadth (data + interaction + render + load), mitigated by the green suite.
+- **Blockers / open questions**: none. GitNexus graph analysis still blocked by the
+  pre-existing index storage-version mismatch (build 43 vs 42); test suite is the gate.
+- **References**: `/tmp/opencode/pob2/` (tree.json, DDS arrays, per-layer wrappers,
+  `quest-art-map-raw.json`, `final2/` verified PNGs); `/tmp/opencode/pob2-2970.diff`
+  (PoB2 PR #2970 rendering/pathing semantics); `public/quest-art/ATTRIBUTION.md`;
+  Pass 2 section above (policy history).
+
 ## Remaining limitations — planned follow-up passes
 
 Three passes. Pass 3 is done (landed on `import-1.0.1-fix-picker-scope`, since it
@@ -130,7 +225,7 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   - **19 `QuestFlagRewardPassive*`**: disconnected in export, but players interact via
     **refund feature** to reselect choices. Future: allow players to freely allocate these
     19 nodes and pick their choices (not technically finishing quests).
-  - **10 `DeliriumAnoint_*`**: disconnected in export, but players allocate via **anoint
+  - **18 `DeliriumAnoint_*`**: disconnected in export, but players allocate via **anoint
     feature** on equipment (mostly amulets). Future: show what could potentially be anointed.
 - **Decision** (2026-12-28): **Keep all nodes visible** — the vision is a fully passive
   tree planner where players can see all nodes for information. No filtering.
@@ -180,3 +275,29 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   Vite stopped after (port 5188 free).
 - **Commit**: test-only change on `import-1.0.1-fix-picker-scope` (rides the 1.0.1 branch
   because it runs against 1.0.1 data).
+
+## Planned feature — instill-able node filter (requested 2026-12-28)
+
+- **Goal**: a filter that isolates/highlights **every instill-able node at once**, so the
+  scattered info-only nodes are discoverable instead of being hunted one-by-one via search.
+  User request 2026-12-28: "filter work for instilling nodes, all instill-able nodes."
+- **"Instill-able" = the app's `isBlighted` + `recipe` set.** These render as "Instilling only /
+  cannot be allocated" (InstillingInfo; `nodeActions.ts:31`) with a 3-step Liquid-Emotion recipe,
+  and allocation is blocked (`nodeInteraction.ts:65`). After normalization this is exactly the
+  Delirium anoints: **18 in 1.0.x, 17 in 0.5.1–0.5.5, 0 in 0.5.0** (the five recipe-less Sinister
+  sockets normalize away; counts pinned by `tests/instilling.test.ts:85`). Graph-disconnected and
+  inert (see Pass 2 above).
+- **Why**: they render but are tiny specks across the ~25k-wide tree — effectively invisible at
+  default zoom (user could not locate them on 2026-12-28; search frames one match at a time only).
+- **Design decision (2026-12-28)**: **Option A — search category**. A query/chip (e.g.
+  `instilling`) matches all instill-able nodes; reuses the existing search rings + camera
+  framing (`searchHighlight`/`searchCamera` ring any wrapped match, so a multi-match query
+  already frames the whole set) with no new render code. The highlight-toggle alternative (a
+  planner-panel control that rings/highlights the set independently of search) was considered
+  but not chosen.
+- **Constraints**: keep purely informational (no allocation). The app labels these "Instilling
+  only / item instilment," but in game they are Delirium anoints — verify the accurate mechanic +
+  tooltip wording against poe2db/GGG before shipping (user standing rule). Ties into Pass 2's
+  deferred "anointing support"; this filter is the discoverability piece.
+- **Status**: not started — Option A recorded, build deferred (user 2026-12-28: "we won't build
+  it now"). Pick it up when ready.

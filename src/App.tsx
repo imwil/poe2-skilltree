@@ -83,6 +83,13 @@ export default function App() {
         await staticReady; // throws → error screen if a static atlas failed
         if (cancelled) return;
 
+        // Quest reward art (1.0.1+): app-owned atlas outside the versioned
+        // export, loaded only when the tree actually has quest passives.
+        // Propagates failures like the static atlases — without it the quest
+        // nodes can't render, and a missing file means a broken deploy.
+        if (data.questRewardKeys.size > 0) await atlases.ensureQuestArt();
+        if (cancelled) return;
+
         // Authoritative boot class (covers hash + first-playable). Dedupes with
         // the early load when they agree; otherwise the lazy swapContext path
         // repaints the backdrop once this lands.

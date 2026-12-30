@@ -413,7 +413,7 @@ function pruneTreeToReachable(
 ): Set<string> {
   let current = new Set(tree);
   for (;;) {
-    const reachable = walkAllocated(data, current, frontierKeys);
+    const reachable = walkAllocated(data, current, walkRoots(frontierKeys, current, data.questRewardKeys));
     // Only independently connected keystones grant a radius. A disconnected
     // passive can survive inside it, but cannot connect its neighbours.
     const radius = computeEntwinedAllocatableKeys(data, reachable, ascendancyId, hiddenKeys);
@@ -513,6 +513,25 @@ function dropOptionlessMcHubs(
     changed = true;
   }
   return changed;
+}
+
+/** `frontierKeys` plus any quest-reward keys present in `tree`. Quest rewards
+ *  float outside the graph with no edges, so without their own walk roots the
+ *  connectivity cascade would prune every allocated one. Returns `frontierKeys`
+ *  unchanged when no quest nodes are allocated (the common case). */
+function walkRoots(
+  frontierKeys: ReadonlySet<string>,
+  tree: ReadonlySet<string>,
+  questKeys: ReadonlySet<string>,
+): ReadonlySet<string> {
+  if (questKeys.size === 0) return frontierKeys;
+  let roots: Set<string> | null = null;
+  for (const key of tree) {
+    if (!questKeys.has(key)) continue;
+    if (!roots) roots = new Set(frontierKeys);
+    roots.add(key);
+  }
+  return roots ?? frontierKeys;
 }
 
 /** Ordinary connectivity, before disconnected radius permissions are applied. */

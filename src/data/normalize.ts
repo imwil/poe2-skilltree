@@ -170,6 +170,20 @@ export function normalizeTreeData(raw: RawTreeData, version: string): TreeData {
     }
   }
 
+  // Quest reward passives (1.0.1): floating nodes granted by quest flags —
+  // placed on the tree but graph-disconnected (no in/out edges), allocated
+  // free and only in Main. The export marks them with a `QuestFlagRewardPassive*`
+  // id prefix (all 19 in 1.0.1; 7 of them are variant-choice hubs, so their
+  // picker flow reuses the ascendancy hub machinery). ≤1.0.0 exports have none —
+  // the empty set keeps every quest branch inert.
+  const questRewardKeys = new Set<string>();
+  for (const [key, node] of Object.entries(nodes)) {
+    if (!node.id?.startsWith('QuestFlagRewardPassive')) continue;
+    questRewardKeys.add(key);
+    // Spread-copy rather than mutate: `nodes` shares references with `raw`.
+    nodes[key] = { ...node, isQuestReward: true };
+  }
+
   if (import.meta.env.DEV && import.meta.env.VITE_TREE_DIAGNOSTICS === 'true') {
     runExportDiagnostics(raw, edges, startNodeByClassIndex);
   }
@@ -189,6 +203,7 @@ export function normalizeTreeData(raw: RawTreeData, version: string): TreeData {
     variantChoiceHubs,
     variantEffectHubs,
     variantPlaceholderKeys,
+    questRewardKeys,
   };
 }
 

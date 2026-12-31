@@ -227,11 +227,11 @@
   green. Commit "Replace central circle frame with PoB2's BGTree art, drawn under
   the nodes" (12 files, +565/−18) on `import-1.0.1-fix-picker-scope`. GitNexus
   index rebuilt (`analyze --force`: 3,217 nodes / 8,002 edges / 98 clusters / 266
-  flows). Left uncommitted as before: `AGENTS.md` gitnexus section (tooling, also in
-  `stash@{0}`), `.agents/`, `.claude/`, `CLAUDE.md`. `frame-compare-tmp/` scratch
-  deleted. All six branch commits merged to local `main` (fast-forward to `a033aa9`,
-  2026-12-31; tests re-run green on the merged result); feature branch deleted;
-  `main` is 6 ahead of `origin/main` — push pending (GitHub Pages serves `main`).
+  flows). `frame-compare-tmp/` scratch deleted. All six branch commits merged to local
+  `main` (fast-forward to `a033aa9`, 2026-12-31; tests re-run green on the merged
+  result); feature branch deleted. `main` pushed to `origin/main` 2026-12-31
+  (`51d900a..91a3c90`, 8 commits incl. task-log + gitnexus-tooling commits;
+  GitHub Pages serves `main`).
 - **References**: `/tmp/opencode/pob2/` (tree.json, `ab4008.dds` → canonical DDS name,
   quality comparison PNGs); PoB2 draw code: `src/Classes/PassiveTreeView.lua` lines
   699–727 at `1c42e596` (BGTree at ~693–727, node loops after at 976/1027).

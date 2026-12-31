@@ -78,14 +78,17 @@ confirmation. A second press confirms it. Holding R leaves the dialog open.
 
 ## Shared behavior
 
-- **Instilling-only passives:** Delirium anoints stay visible and searchable.
-  Hover, tap, long press, and keyboard inspection show their stats, an
-  “Instilling only” explanation, and the selected export's recipe in order,
-  with locally hosted Liquid Emotion icons and full ingredient names. They
-  have no path preview, point cost, allocation action, or jewel-radius rings
-  (including Zarokh's Gift). Repeated taps only inspect. Item instilments are
-  outside the build model. The 0.5.0 export's unnamed placeholders remain
-  unchanged; newer names and recipes are not backfilled into older trees.
+- **Instilling passives:** Passives carrying an instilling recipe show their
+  stats plus the selected export's recipe in order — locally hosted Liquid
+  Emotion icons and full ingredient names — on hover, tap, long press, and
+  keyboard inspection, under an “Instillable” note (granted by instilling the
+  recipe onto an amulet or Raven-Touched item). Instilling-only (Blighted)
+  passives instead carry the “Instilling only” note — granted by an item
+  instilment, cannot be allocated with passive points — and have no path
+  preview, point cost, allocation action, or jewel-radius rings (including
+  Zarokh's Gift); repeated taps only inspect. Item instilments are outside the
+  build model. The 0.5.0 export's unnamed placeholders remain unchanged; newer
+  names and recipes are not backfilled into older trees.
 - **Instilling search keywords:** any of `instill`, `instilling`, `anoint`,
   `delirium`, or `caninstill` matches every passive carrying an instilling
   recipe (mirroring the game's `CanInstill` tree search), and `anointonly`

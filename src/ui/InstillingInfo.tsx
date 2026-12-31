@@ -6,8 +6,14 @@ import './InstillingInfo.css';
 /** Informational only: no item state or allocation controls. */
 export default function InstillingInfo({ node }: Readonly<{ node: TreeNode }>) {
   return <div className="instilling-info" style={{ borderColor: palette.border, color: palette.textMetal }}>
-    <div className="instilling-info-title" style={{ color: palette.textTitle }}>Instilling only</div>
-    <p>Granted by an item instilment. Cannot be allocated with passive points.</p>
+    <div className="instilling-info-title" style={{ color: palette.textTitle }}>
+      {node.isBlighted ? 'Instilling only' : 'Instillable'}
+    </div>
+    <p>
+      {node.isBlighted
+        ? 'Granted by an item instilment. Cannot be allocated with passive points.'
+        : 'Can be granted by instilling this recipe onto an amulet or Raven-Touched item.'}
+    </p>
     {!!node.recipe?.length && <>
       <div className="instilling-info-label" style={{ color: palette.textMuted }}>Liquid Emotions · in order</div>
       <ol aria-label="Instilling recipe">

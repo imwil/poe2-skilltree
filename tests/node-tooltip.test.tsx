@@ -221,12 +221,24 @@ it.each(['mouse', 'touch', 'keyboard'] as const)('shows anoint ingredients in or
   expect(html).not.toContain('1 passive point');
 });
 
-it('keeps recipes off ordinary notables and provides text for future unknown ingredients', () => {
-  const tree = makeTree({ '3': { name: 'Normal notable', recipe: ['LiquidDespair'] },
-    '5': { name: 'Future anoint', isBlighted: true, recipe: ['FutureLiquidEmotion'] } });
+it('shows the instillable recipe on ordinary notables and keeps them allocatable', () => {
+  const tree = makeTree({ '3': { name: 'Normal notable', recipe: ['LiquidDespair'] } });
   useStore.setState({ status: { kind: 'ready', version: 'test', data: tree, atlases: {} as never } });
   useStore.setState({ hovered: { nodeKey: '3', clientX: 0, clientY: 0, inputType: 'keyboard' } });
-  expect(renderToStaticMarkup(<NodeTooltip />)).not.toContain('Instilling recipe');
+  const html = renderToStaticMarkup(<NodeTooltip />);
+  expect(html).toContain('Instillable');
+  expect(html).toContain('Can be granted by instilling this recipe onto an amulet or Raven-Touched item.');
+  expect(html).toContain('aria-label="Instilling recipe"');
+  expect(html).toContain('Liquid Despair');
+  // Ordinary recipe nodes are allocatable: no instilling-only wording, action offered.
+  expect(html).not.toContain('Instilling only');
+  expect(html).not.toContain('Cannot be allocated with passive points.');
+  expect(html).toContain('Allocate path');
+});
+
+it('provides text for future unknown ingredients without icons', () => {
+  const tree = makeTree({ '5': { name: 'Future anoint', isBlighted: true, recipe: ['FutureLiquidEmotion'] } });
+  useStore.setState({ status: { kind: 'ready', version: 'test', data: tree, atlases: {} as never } });
   useStore.setState({ hovered: { nodeKey: '5', clientX: 0, clientY: 0, inputType: 'keyboard' } });
   const html = renderToStaticMarkup(<NodeTooltip />);
   expect(html).toContain('Future Liquid Emotion');

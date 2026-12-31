@@ -120,7 +120,7 @@ function NodeTooltipContents({ node, bucket, thirdSet, variantSkill, variantFlav
         </div>
       )}
       {bucket && <AllocationState bucket={bucket} thirdSet={thirdSet} />}
-      {node.isBlighted && <InstillingInfo node={node} />}
+      {(node.isBlighted || (node.recipe?.length ?? 0) > 0) && <InstillingInfo node={node} />}
     </>
   );
 }

@@ -446,5 +446,30 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   SearchInput flow), pre-commit detect-changes run; browser check on Vite 5188 (1.0.1, Witch):
   `delirium` → "Result 1 of 963", rings + camera framing; `anointonly` → "Result 1 of 18"
   (Kaom's Blessing); 0 console errors; Vite stopped (port free), tab closed.
-- **Follow-ups (not done)**: tooltips for the ~945 ordinary recipe notables don't show their
-  recipe (only instilling-only nodes do); user may add more anoint-only keywords.
+- **Follow-ups (not done)**: user may add more anoint-only keywords.
+
+## Instillable recipe display on all recipe nodes (2026-12-31)
+
+- **Goal**: show the Liquid Emotion recipe info on every recipe-bearing passive (963 in 1.0.1),
+  not only the 18 instilling-only nodes. User: "we need to display liquid emotions info to all
+  of 963 nodes, not just 18 instill only node."
+- **Status**: done — implemented test-first, docs updated, browser-verified; committed on `main`.
+- **Done**:
+  - `src/ui/NodeTooltip.tsx`: tooltip gate widened from `node.isBlighted` to
+    `node.isBlighted || recipe?.length` — same surfaces as before (mouse tooltip, touch,
+    keyboard inspector via `KeyboardNodeInspector` wrapping). Ordinary recipe nodes stay
+    allocatable (keyboard "Allocate path" action unchanged); instilling-only nodes stay
+    inspection-only.
+  - `src/ui/InstillingInfo.tsx`: two wordings — instilling-only keeps "Instilling only /
+    Granted by an item instilment. Cannot be allocated with passive points."; ordinary
+    recipe nodes get "Instillable / Can be granted by instilling this recipe onto an amulet
+    or Raven-Touched item." Ordered "Liquid Emotions · in order" list and unknown-ingredient
+    text fallback unchanged.
+  - Tests: `tests/node-tooltip.test.tsx` — superseded "keeps recipes off ordinary notables"
+    replaced by "shows the instillable recipe on ordinary notables and keeps them allocatable"
+    (watched RED) + separate unknown-ingredient fallback test; instilling-only wording test
+    untouched. Docs: `docs/node-interaction.md` instilling bullet rewritten for both groups.
+- **Verification**: `npm test` 638 passed / 7 skipped (40 files); `npm run build`,
+  `npm run lint` clean; GitNexus detect-changes before commit; browser check on Vite 5188
+  (1.0.1): ordinary recipe node shows "Instillable" + ordered recipe; instilling-only node
+  keeps "Instilling only"; 0 console errors; Vite stopped, tab closed.

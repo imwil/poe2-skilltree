@@ -229,7 +229,9 @@
   index rebuilt (`analyze --force`: 3,217 nodes / 8,002 edges / 98 clusters / 266
   flows). Left uncommitted as before: `AGENTS.md` gitnexus section (tooling, also in
   `stash@{0}`), `.agents/`, `.claude/`, `CLAUDE.md`. `frame-compare-tmp/` scratch
-  deleted.
+  deleted. All six branch commits merged to local `main` (fast-forward to `a033aa9`,
+  2026-12-31; tests re-run green on the merged result); feature branch deleted;
+  `main` is 6 ahead of `origin/main` — push pending (GitHub Pages serves `main`).
 - **References**: `/tmp/opencode/pob2/` (tree.json, `ab4008.dds` → canonical DDS name,
   quality comparison PNGs); PoB2 draw code: `src/Classes/PassiveTreeView.lua` lines
   699–727 at `1c42e596` (BGTree at ~693–727, node loops after at 976/1027).
@@ -245,7 +247,7 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
 
 - **Goal**: Replace the flat `MEDIUM_RADIUS = 1380` with per-version radii so the
   1.0.x trees use the correct radius tier and distance multiplier.
-- **Status**: done — implementation, tests, docs complete; browser verification pending.
+- **Status**: done — implementation, tests, docs, and browser verification complete.
 - **Done**:
   - Created `src/data/radii.ts` with `RADIUS_TIER_BASE` (POB2 constants: Small 1000,
     Medium 1150, Large 1300, Very Large 1500), `distanceMultiplier` (version-keyed:
@@ -281,9 +283,28 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   - `tsc` passed as part of the test run.
   - GitNexus graph analysis: **blocked** — index storage-version mismatch (written by
     build 43, current build 42; pre-existing tooling). Relied on the test suite.
-  - Browser verification: **pending** (Vite + in-app preview to confirm rings differ
-    across versions).
-- **Commit**: `235f27d` on `import-1.0.1-fix-picker-scope` (22 files, +450/-91).
+  - Browser verification (2026-12-31, Vite 5188 + in-app preview): **passed** — rings
+    differ across versions at runtime. Per version (boot `#v=<version>&c=Druid&a=Druid1`,
+    allocate 32905 into shared via the store, hover keystone 52 "Zealot's Oath" → violet
+    ring on `jewelOverlay`): 1.0.1 bounds width 2524 → radius **1260** (Very Large 1500 ×
+    0.84, stat text confirms "Very Large"); 1.0.0 1936 → **966** (Medium 1150 × 0.84);
+    0.5.5 2764 → **1380** (Medium 1150 × 1.2). Ring centers match the keystone world
+    position exactly; `entwinedActive` true in all three. Pixel scan of screenshots
+    (sharp): violet pixels on the expected screen circle at 204/205/201 of 360 angles
+    (remainder hidden behind the Build Planner panel), 0 at ±60 px controls. Jewel-socket
+    tier rings verified on 0.5.5: hovering socket 26725 draws 3 rings at [1200, 1380,
+    1560] = Small/Medium/Large × 1.2; 1.0.x jewel radii share the same verified
+    `distanceMultiplier` path (code-reviewed, not re-run). Method note: the check drove
+    the store directly (setState allocation + setHoverState) through a temporary
+    `window.__poe2Debug` mount hook in `TreeCanvas.tsx` (dev-only), removed afterwards —
+    `git checkout` restored the file; no pointer-event simulation needed. Camera
+    centering quirk: `vp.moveCenter` takes viewport coords (world minus `world.min`),
+    and a `setZoom` in the same evaluate desyncs it — a measure→moveCenter loop converges.
+    Build library restored to the pre-check state (activeId `fe7d21c3`, draft null;
+    the first backup was taken post-hash-boot so it had to be corrected by hand).
+    Vite stopped after; 0 console errors throughout.
+- **Commit**: `1ab111b` on `import-1.0.1-fix-picker-scope` (22 files, +450/-91),
+  merged to `main` (see frame entry).
 
 ### Pass 2 — Floating / unallocatable node policy — DOCUMENTATION ONLY
 

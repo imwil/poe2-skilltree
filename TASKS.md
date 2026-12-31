@@ -473,3 +473,23 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   `npm run lint` clean; GitNexus detect-changes before commit; browser check on Vite 5188
   (1.0.1): ordinary recipe node shows "Instillable" + ordered recipe; instilling-only node
   keeps "Instilling only"; 0 console errors; Vite stopped, tab closed.
+
+## Liquid Emotion icons for the full vocabulary (2026-12-31)
+
+- **Goal**: every recipe ingredient shows its icon. User spotted Diluted Liquid Ire without
+  one on *Reaving*: `LIQUID_EMOTIONS` only mapped the 9 emotions the instilling-only recipes
+  needed; ordinary recipes also use Diluted Liquid Ire/Guilt/Greed and Liquid Paranoia.
+- **Status**: done — committed on `main`.
+- **Done**:
+  - Downloaded the four missing icons unchanged from the same PoE2DB source directory the
+    README documents (paths from each item's PoE2DB page): `DilutedDistilledIre.webp`,
+    `DilutedDistilledGuilt.webp`, `DilutedDistilledGreed.webp`, `DistilledParanoia.webp`;
+    verified RIFF/WEBP magic bytes.
+  - `src/data/liquidEmotions.ts`: four new entries (full 12-emotion vocabulary);
+    `public/liquid-emotions/README.md`: four table rows + provenance/date note.
+  - Tests: `tests/instilling.test.ts` new per-version test — every recipe ingredient of every
+    recipe node (not just instilling-only) resolves to a mapped emotion + bundled RIFF/WEBP
+    icon; watched RED (`LiquidParanoia: expected undefined to be defined`) before adding data.
+- **Verification**: `npm test` 644 passed / 7 skipped; `npm run build`, `npm run lint` clean;
+  browser check on Vite 5188 (1.0.1): *Reaving* shows all three ingredient icons, no failed
+  asset requests; Vite stopped, tab closed.

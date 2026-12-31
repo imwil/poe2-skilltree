@@ -8,7 +8,11 @@ export const LIQUID_EMOTIONS: Readonly<Record<string, { name: string; icon: stri
   ConcentratedLiquidFear: { name: 'Concentrated Liquid Fear', icon: 'ConcentratedDistilledFear.webp' },
   ConcentratedLiquidSuffering: { name: 'Concentrated Liquid Suffering', icon: 'ConcentratedDistilledSuffering.webp' },
   ConcentratedLiquidIsolation: { name: 'Concentrated Liquid Isolation', icon: 'ConcentratedDistilledIsolation.webp' },
+  LiquidParanoia: { name: 'Liquid Paranoia', icon: 'DistilledParanoia.webp' },
   LiquidEnvy: { name: 'Liquid Envy', icon: 'DistilledEnvy.webp' },
   LiquidDisgust: { name: 'Liquid Disgust', icon: 'DistilledDisgust.webp' },
   LiquidDespair: { name: 'Liquid Despair', icon: 'DistilledDespair.webp' },
+  DilutedLiquidIre: { name: 'Diluted Liquid Ire', icon: 'DilutedDistilledIre.webp' },
+  DilutedLiquidGuilt: { name: 'Diluted Liquid Guilt', icon: 'DilutedDistilledGuilt.webp' },
+  DilutedLiquidGreed: { name: 'Diluted Liquid Greed', icon: 'DilutedDistilledGreed.webp' },
 };

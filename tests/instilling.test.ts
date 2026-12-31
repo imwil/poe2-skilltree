@@ -122,8 +122,9 @@ describe.each(VERSIONS)('instilling keyword coverage in %s', (version) => {
 });
 
 describe.each(VERSIONS)('instilling metadata in %s', (version) => {
+  const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
+
   it('resolves every available instilling-only recipe to a bundled game icon', () => {
-    const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
     const anoints = Object.values(tree.nodes).filter((node) => node.isBlighted);
     // 0.5.0 has unnamed placeholders; do not backfill newer recipe data.
     // 1.0.x added one more instilling node (18 total; the five recipe-less
@@ -131,6 +132,23 @@ describe.each(VERSIONS)('instilling metadata in %s', (version) => {
     const expectedCount = version === '0.5.0' ? 0 : version.startsWith('1.0') ? 18 : 17;
     expect(anoints).toHaveLength(expectedCount);
     for (const node of anoints) {
+      expect(node.recipe).toHaveLength(3);
+      for (const id of node.recipe!) {
+        const liquid = LIQUID_EMOTIONS[id];
+        expect(liquid, id).toBeDefined();
+        const bytes = readFileSync(`public/liquid-emotions/${liquid!.icon}`);
+        expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+        expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
+      }
+    }
+  });
+
+  it('resolves every recipe ingredient of every recipe node to a bundled game icon', () => {
+    // Ordinary instillable notables use the full emotion vocabulary (Diluted
+    // tier and Liquid Paranoia included), not just the instilling-only subset.
+    const recipeNodes = Object.values(tree.nodes).filter((node) => node.recipe?.length);
+    expect(recipeNodes.length).toBeGreaterThan(0);
+    for (const node of recipeNodes) {
       expect(node.recipe).toHaveLength(3);
       for (const id of node.recipe!) {
         const liquid = LIQUID_EMOTIONS[id];

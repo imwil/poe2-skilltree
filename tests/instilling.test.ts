@@ -92,9 +92,10 @@ describe('instilling search keywords', () => {
       expect([...findMatches(keyword, buildSearchIndex(searchData))].sort()).toEqual(['3', '4']);
     });
 
-  it('anointonly matches only the instilling-only node, not ordinary recipe nodes', () => {
-    expect([...findMatches('anointonly', buildSearchIndex(searchData))].sort()).toEqual(['3']);
-  });
+  it.each(['anointonly', 'instillonly', 'deliriumonly'])(
+    'each anoint-only keyword ("%s") matches only the instilling-only node, not ordinary recipe nodes', (keyword) => {
+      expect([...findMatches(keyword, buildSearchIndex(searchData))].sort()).toEqual(['3']);
+    });
 });
 
 describe.each(VERSIONS)('instilling keyword coverage in %s', (version) => {
@@ -112,13 +113,14 @@ describe.each(VERSIONS)('instilling keyword coverage in %s', (version) => {
     }
   });
 
-  it('anointonly matches exactly the instilling-only nodes', () => {
-    const anointKeys = Object.entries(tree.nodes).filter(([, n]) => n.isBlighted).map(([k]) => k);
-    // Same counts tests/instilling.test.ts pins for allocation restrictions.
-    const expectedCount = version === '0.5.0' ? 0 : version.startsWith('1.0') ? 18 : 17;
-    expect(anointKeys).toHaveLength(expectedCount);
-    expect([...findMatches('anointonly', buildSearchIndex(tree))].sort()).toEqual([...anointKeys].sort());
-  });
+  it.each(['anointonly', 'instillonly', 'deliriumonly'])(
+    'each anoint-only keyword ("%s") matches exactly the instilling-only nodes', (keyword) => {
+      const anointKeys = Object.entries(tree.nodes).filter(([, n]) => n.isBlighted).map(([k]) => k);
+      // Same counts tests/instilling.test.ts pins for allocation restrictions.
+      const expectedCount = version === '0.5.0' ? 0 : version.startsWith('1.0') ? 18 : 17;
+      expect(anointKeys).toHaveLength(expectedCount);
+      expect([...findMatches(keyword, buildSearchIndex(tree))].sort()).toEqual([...anointKeys].sort());
+    });
 });
 
 describe.each(VERSIONS)('instilling metadata in %s', (version) => {

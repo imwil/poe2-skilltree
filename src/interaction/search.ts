@@ -12,10 +12,9 @@ const NO_CHOICES: VariantChoices = Object.freeze({});
  *  mirrors the in-game search token. */
 const INSTILL_KEYWORDS = ['instill', 'instilling', 'anoint', 'delirium', 'caninstill'];
 
-/** Anoint-only keyword: matches only the instilling-only (`isBlighted`) nodes
- *  that instilling is the sole way to obtain. Provisional name — the user may
- *  add more keywords to this category. */
-const ANOINT_ONLY_KEYWORDS = ['anointonly'];
+/** Anoint-only keywords: match only the instilling-only (`isBlighted`) nodes
+ *  that instilling is the sole way to obtain. */
+const ANOINT_ONLY_KEYWORDS = ['anointonly', 'instillonly', 'deliriumonly'];
 
 /**
  * Search index for a single loaded tree.

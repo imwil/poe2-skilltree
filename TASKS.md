@@ -424,11 +424,11 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   - Scope confirmed with user 2026-12-31: instilling keywords match **every node carrying a
     `recipe`** (the set the game's own `CanInstill` tree search highlights) — 848 in 0.5.0,
     875 in 0.5.1–0.5.5, 960 in 1.0.0, 963 in 1.0.1; not just the 17/18 `isBlighted`
-    anoint-only nodes. `anointonly` is a provisional keyword matching **only the
-    `isBlighted` set** (0 / 17 / 18); user will think about more keywords for that category.
+    anoint-only nodes. The instilling-only keyword group was extended 2026-12-31 per user
+    request ("add `instillonly` and `deliriumonly` keywords to filter instilling only nodes").
   - Keywords: `instill`, `instilling`, `anoint`, `delirium`, `caninstill` (mirrors the in-game
-    token) → recipe nodes; `anointonly` → instilling-only nodes. Anoint-only nodes carry
-    recipes, so they match both groups.
+    token) → recipe nodes; `anointonly`, `instillonly`, `deliriumonly` → instilling-only nodes.
+    Instilling-only nodes carry recipes, so they match both groups.
   - Implementation: `src/interaction/search.ts` — `INSTILL_KEYWORDS` / `ANOINT_ONLY_KEYWORDS`
     constants appended to the search haystack in `buildSearchIndex`; no new UI, no render code.
     Existing search rings, stepping, and multi-match camera framing apply unchanged; matched
@@ -446,7 +446,10 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
   SearchInput flow), pre-commit detect-changes run; browser check on Vite 5188 (1.0.1, Witch):
   `delirium` → "Result 1 of 963", rings + camera framing; `anointonly` → "Result 1 of 18"
   (Kaom's Blessing); 0 console errors; Vite stopped (port free), tab closed.
-- **Follow-ups (not done)**: user may add more anoint-only keywords.
+- **Keyword extension (2026-12-31, done)**: `instillonly` + `deliriumonly` added to
+  `ANOINT_ONLY_KEYWORDS`; tests converted to `it.each` over all three keywords (fixture +
+  per-version, watched RED: 12 failures → green); docs and design doc updated. Verified with
+  `npm test` 658 passed / 7 skipped, build + lint clean, browser check on 1.0.1.
 
 ## Instillable recipe display on all recipe nodes (2026-12-31)
 

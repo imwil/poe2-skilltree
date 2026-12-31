@@ -20,10 +20,10 @@ Two groups, extensible later (more anoint-only keywords planned by the user):
   version: 848 in 0.5.0, 875 in 0.5.1–0.5.5, 960 in 1.0.0, 963 in 1.0.1 —
   ordinary tree notables instillable onto amulets plus the instilling-only
   anoints. `caninstill` mirrors the in-game search token.
-- **Anoint-only keywords** — `anointonly`: matches **only the `isBlighted`
-  nodes** (instilling is the only way to obtain them; they cannot be allocated
-  with passive points). 0 in 0.5.0, 17 in 0.5.1–0.5.5, 18 in 1.0.x. This is a
-  provisional keyword name; the user will extend the category later.
+- **Anoint-only keywords** — `anointonly`, `instillonly`, `deliriumonly`
+  (2026-12-31: the user added the latter two to the category): match **only the
+  `isBlighted` nodes** (instilling is the only way to obtain them; they cannot
+  be allocated with passive points). 0 in 0.5.0, 17 in 0.5.1–0.5.5, 18 in 1.0.x.
 
 Anoint-only nodes carry recipes too, so they match both groups. Any keyword is
 usable alone; matching is the existing case- and accent-insensitive substring

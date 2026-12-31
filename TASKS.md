@@ -236,6 +236,55 @@
   quality comparison PNGs); PoB2 draw code: `src/Classes/PassiveTreeView.lua` lines
   699–727 at `1c42e596` (BGTree at ~693–727, node loops after at 976/1027).
 
+## Quest-reward allocated visibility — dim unallocated art (2026-12-31)
+
+- **Goal**: Allocated quest-reward passives read almost the same as unallocated ones —
+  the game ships only three near-identical bonus discs (unalloc 27 / preview 42 /
+  alloc 49 mean luminance in `group-background_188_188`), while normal frames jump
+  31 → 86 (~2.8×). User picked approach A (of A/B/C): dim the idle disc + icon with
+  a Pixi tint, keep preview/allocated at full art brightness — reproducing the main
+  tree's idle-dark / preview-allocated-bright language without inventing art the
+  game never shipped (tint can only darken; no brighter quest disc art exists).
+- **Status**: done — implementation, tests, browser verification complete; committed
+  on `main`.
+- **Done**:
+  - `src/render/tree/nodes.ts`: `QUEST_IDLE_TINT = 0x808080` applied to disc + icon
+    in `rebuildQuestContents` (idle state only) and `buildNodeSprite` (boot idle
+    build); `addSprite` gained an optional `tint` param (default unchanged — every
+    other node type untouched). The GoldenNumber badge is never tinted (it only
+    exists in allocated state). Inert on ≤1.0.0 (empty `questRewardKeys`).
+  - `tests/quest-node-tint.test.ts` (4 tests, TDD): idle dims disc+icon to
+    0x808080; allocated keeps full art; preview (hover) keeps full art; allocated
+    hub adds the untinted GoldenNumber badge on top. A fake atlas bundle
+    (`Texture.EMPTY` stand-ins) drives `applyNodeStates` headless.
+  - GitNexus impact pre-edit (index fresh, 3,217 nodes / 8,002 edges):
+    `rebuildQuestContents` **LOW**; `buildNodeSprite` **HIGH** and `addSprite`
+    **CRITICAL** — shared sprite path for all node types (9 symbols / 6 flows:
+    drawNodes, drawOverlayNodes, drawAscendancyOverlay, applyNodeStates,
+    rebuildSpriteContents, applyAll). Mitigated: additive optional param with
+    unchanged default, covered by the suite + browser check.
+- **Verification**:
+  - TDD: RED confirmed first — idle-tint assertion failed (0xffffff vs 0x808080);
+    the hub test initially failed for the wrong reason (fake atlas lacked
+    `GoldenNumber2`; fixed the test to recorded choice 111 → index 0).
+  - `npm test`: **passed** — 619 passed / 7 skipped (626 total), 40 files (+4).
+    `npm run build`: **passed**. `npm run lint`: **passed**. `tsc` clean.
+  - Browser (Vite 5188 + in-app preview, Druid 1.0.1, plain reward Mysterious
+    Vial 48343): search framed the node; idle screenshot measured mean luminance
+    **22.4** at the disc center; a synthetic pointer tap allocated it (quest
+    rewards are budget-free, so Passives stayed 0/123 but `draft.shared` gained
+    48343); allocated screenshot measured **69.6** → **3.1× contrast**, matching
+    the normal frames' idle→allocated language. 0 console errors. Preview state
+    and the hub badge are pinned by the unit tests (preview swaps to a distinct
+    texture; hub allocated rendering was browser-verified in the quest-reward
+    entry above). Cleanup: build library restored to the pre-check state
+    (activeId `fe7d21c3`, draft null), hash cleared, Vite stopped, tab closed.
+- **Commit**: `nodes.ts` + `tests/quest-node-tint.test.ts` + this `TASKS.md` on
+  `main` (small follow-up; direct commit, not pushed — push on user's word).
+- **References**: `/tmp/opencode/quest-state-compare.png` (normal-vs-quest art
+  sheet); luminance measurements from the PoB2 atlases and normal frames; approach
+  comparison (A dim-idle / B glow-allocated / C both) in this session's history.
+
 ## Remaining limitations — planned follow-up passes
 
 Three passes. Pass 3 is done (landed on `import-1.0.1-fix-picker-scope`, since it

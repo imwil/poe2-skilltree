@@ -143,6 +143,14 @@ function rebuildSpriteContents(
   if (sprites.frame) addSprite(wrap, atlases, sprites.frame.atlas, sprites.frame.key, null);
 }
 
+/** Tint applied to quest reward disc + icon while unallocated. The game ships
+ *  only three near-identical bonus discs (unalloc 27 / preview 42 / alloc 49
+ *  mean luminance), so allocated quest rewards read almost the same as
+ *  unallocated — unlike normal frames, which jump 31 → 86. Dimming the idle
+ *  art reproduces the main tree's language (idle dark, preview/allocated
+ *  bright) without inventing art the game never shipped. */
+const QUEST_IDLE_TINT = 0x808080;
+
 /** Quest reward contents: bonus disc (bottom), icon above it, and the
  *  GoldenNumber choice badge on top for allocated hubs — the same z-order
  *  PoB2 uses. Missing frames drop individually (`addSprite` catches), so a
@@ -157,8 +165,11 @@ function rebuildQuestContents(
   destroyChildren(wrap);
   const sprites = questSpritesForNode(key, state, optionIndex);
   if (!sprites) return;
-  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null);
-  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot());
+  // Idle art dims; preview and allocated keep the full game art. The choice
+  // badge only exists in allocated state, so it is never tinted.
+  const tint = state === 'idle' ? QUEST_IDLE_TINT : undefined;
+  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null, tint);
+  addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot(), tint);
   if (sprites.numberKey) addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.numberKey, null);
 }
 
@@ -233,8 +244,9 @@ function buildNodeSprite(node: TreeNode, atlases: AtlasBundle, key: string): Con
     // `applyNodeStates` adds it on the state swap.
     const sprites = questSpritesForNode(key, 'idle', null);
     if (!sprites) return null;
-    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null);
-    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot());
+    // Boot build is the idle state — dim like `rebuildQuestContents` idle.
+    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.frameKey, null, QUEST_IDLE_TINT);
+    addSprite(wrap, atlases, QUEST_ATLAS_NAME, sprites.iconKey, placeholderDot(), QUEST_IDLE_TINT);
   } else {
     // Z-order: icon (square 34×34 art) goes UNDER the frame ring so the frame
     // masks the icon's square corners. Reversed = icon corners stick out and
@@ -264,13 +276,15 @@ function addSprite(
   atlases: AtlasBundle,
   atlasName: string,
   frameKey: string,
-  fallback: Graphics | null
+  fallback: Graphics | null,
+  tint?: number
 ): void {
   try {
     const tex = getFrame(atlases, atlasName, frameKey);
     fallback?.destroy();
     const s = new Sprite(tex);
     s.anchor.set(0.5);
+    if (tint !== undefined) s.tint = tint;
     parent.addChild(s);
   } catch {
     if (fallback) parent.addChild(fallback);

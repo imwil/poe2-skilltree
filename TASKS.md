@@ -414,28 +414,37 @@ NOT independent of the 1.0.1 import (it runs against 1.0.1 data), so it rides th
 - **Commit**: test-only change on `import-1.0.1-fix-picker-scope` (rides the 1.0.1 branch
   because it runs against 1.0.1 data).
 
-## Planned feature — instill-able node filter (requested 2026-12-28)
+## Instill-able node filter (requested 2026-12-28, built 2026-12-31)
 
-- **Goal**: a filter that isolates/highlights **every instill-able node at once**, so the
-  scattered info-only nodes are discoverable instead of being hunted one-by-one via search.
-  User request 2026-12-28: "filter work for instilling nodes, all instill-able nodes."
-- **"Instill-able" = the app's `isBlighted` + `recipe` set.** These render as "Instilling only /
-  cannot be allocated" (InstillingInfo; `nodeActions.ts:31`) with a 3-step Liquid-Emotion recipe,
-  and allocation is blocked (`nodeInteraction.ts:65`). After normalization this is exactly the
-  Delirium anoints: **18 in 1.0.x, 17 in 0.5.1–0.5.5, 0 in 0.5.0** (the five recipe-less Sinister
-  sockets normalize away; counts pinned by `tests/instilling.test.ts:85`). Graph-disconnected and
-  inert (see Pass 2 above).
-- **Why**: they render but are tiny specks across the ~25k-wide tree — effectively invisible at
-  default zoom (user could not locate them on 2026-12-28; search frames one match at a time only).
-- **Design decision (2026-12-28)**: **Option A — search category**. A query/chip (e.g.
-  `instilling`) matches all instill-able nodes; reuses the existing search rings + camera
-  framing (`searchHighlight`/`searchCamera` ring any wrapped match, so a multi-match query
-  already frames the whole set) with no new render code. The highlight-toggle alternative (a
-  planner-panel control that rings/highlights the set independently of search) was considered
-  but not chosen.
-- **Constraints**: keep purely informational (no allocation). The app labels these "Instilling
-  only / item instilment," but in game they are Delirium anoints — verify the accurate mechanic +
-  tooltip wording against poe2db/GGG before shipping (user standing rule). Ties into Pass 2's
-  deferred "anointing support"; this filter is the discoverability piece.
-- **Status**: not started — Option A recorded, build deferred (user 2026-12-28: "we won't build
-  it now"). Pick it up when ready.
+- **Goal**: make instillable (Delirium instilling / anointing) passives discoverable in one
+  query instead of hunting them one-by-one. User request 2026-12-28: "filter work for
+  instilling nodes, all instill-able nodes."
+- **Status**: done — implemented test-first, docs updated, browser-verified; committed on `main`.
+- **Done**:
+  - Scope confirmed with user 2026-12-31: instilling keywords match **every node carrying a
+    `recipe`** (the set the game's own `CanInstill` tree search highlights) — 848 in 0.5.0,
+    875 in 0.5.1–0.5.5, 960 in 1.0.0, 963 in 1.0.1; not just the 17/18 `isBlighted`
+    anoint-only nodes. `anointonly` is a provisional keyword matching **only the
+    `isBlighted` set** (0 / 17 / 18); user will think about more keywords for that category.
+  - Keywords: `instill`, `instilling`, `anoint`, `delirium`, `caninstill` (mirrors the in-game
+    token) → recipe nodes; `anointonly` → instilling-only nodes. Anoint-only nodes carry
+    recipes, so they match both groups.
+  - Implementation: `src/interaction/search.ts` — `INSTILL_KEYWORDS` / `ANOINT_ONLY_KEYWORDS`
+    constants appended to the search haystack in `buildSearchIndex`; no new UI, no render code.
+    Existing search rings, stepping, and multi-match camera framing apply unchanged; matched
+    nodes stay inspect-only (no allocation).
+  - Tests: `tests/instilling.test.ts` — fixture-level keyword sets (hand-derived names, watched
+    RED before implementation) + per-version set equality against export metadata + pinned
+    counts (848/875/875/875/960/963 recipe; 0/17/17/17/18/18 anoint-only). 18 new tests.
+  - Docs: `docs/node-interaction.md` instilling-keyword bullet; design doc
+    `docs/superpowers/specs/2026-12-31-instillable-node-filter-design.md`.
+  - Mechanic verified per standing rule (poe2wiki + community sources): "instilling" is the
+    in-game term (Decanter of Madness at The Withered Willow), "anoint" is the legacy PoE1
+    name, "delirium" is the source league; the game's tree search has a `CanInstill` token.
+- **Verification**: `npm test` 637 passed / 7 skipped (40 files); `npm run build` and
+  `npm run lint` clean; GitNexus pre-edit impact MEDIUM (direct caller `visibleSearchMatches`,
+  SearchInput flow), pre-commit detect-changes run; browser check on Vite 5188 (1.0.1, Witch):
+  `delirium` → "Result 1 of 963", rings + camera framing; `anointonly` → "Result 1 of 18"
+  (Kaom's Blessing); 0 console errors; Vite stopped (port free), tab closed.
+- **Follow-ups (not done)**: tooltips for the ~945 ordinary recipe notables don't show their
+  recipe (only instilling-only nodes do); user may add more anoint-only keywords.

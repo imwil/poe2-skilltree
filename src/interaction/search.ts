@@ -5,6 +5,18 @@ import { displayNode } from '../data/classOverrides';
 
 const NO_CHOICES: VariantChoices = Object.freeze({});
 
+/** Instilling (Delirium anointing) search keywords. Any of these queries
+ *  matches every node carrying an instilling recipe — the set the game's own
+ *  `CanInstill` tree search highlights (notables instillable onto amulets,
+ *  plus the instilling-only anoints, which also carry recipes). `caninstill`
+ *  mirrors the in-game search token. */
+const INSTILL_KEYWORDS = ['instill', 'instilling', 'anoint', 'delirium', 'caninstill'];
+
+/** Anoint-only keyword: matches only the instilling-only (`isBlighted`) nodes
+ *  that instilling is the sole way to obtain. Provisional name — the user may
+ *  add more keywords to this category. */
+const ANOINT_ONLY_KEYWORDS = ['anointonly'];
+
 /**
  * Search index for a single loaded tree.
  *
@@ -21,6 +33,10 @@ const NO_CHOICES: VariantChoices = Object.freeze({});
  *
  * The `[Tag|Display]` markup is stripped so typing either the glossary tag
  * (e.g. "CriticalDamageBonus") or the display ("Critical Damage Bonus") works.
+ *
+ * Instilling keyword aliases extend the haystack: any keyword in
+ * `INSTILL_KEYWORDS` matches every recipe-bearing node, and `anointonly`
+ * matches only the instilling-only (`isBlighted`) nodes.
  */
 export interface SearchEntry {
   key: string;
@@ -42,7 +58,13 @@ export function buildSearchIndex(data: TreeData, resolve?: (key: string, node: T
     const stats = (node.stats ?? []).map(stripStatsMarkup).join(' ');
     const haystack = normalizeForSearch(`${name} ${stats}`);
     if (haystack.trim().length === 0) continue;
-    out.push({ key, haystack });
+    // Instilling keyword aliases so mechanic vocabulary finds the nodes:
+    // recipe-bearing nodes match any instilling keyword; instilling-only
+    // nodes additionally match the anoint-only keyword.
+    let indexed = haystack;
+    if (node.recipe?.length) indexed += ' ' + INSTILL_KEYWORDS.join(' ');
+    if (node.isBlighted) indexed += ' ' + ANOINT_ONLY_KEYWORDS.join(' ');
+    out.push({ key, haystack: indexed });
   }
   return out;
 }

@@ -86,6 +86,11 @@ confirmation. A second press confirms it. Holding R leaves the dialog open.
   (including Zarokh's Gift). Repeated taps only inspect. Item instilments are
   outside the build model. The 0.5.0 export's unnamed placeholders remain
   unchanged; newer names and recipes are not backfilled into older trees.
+- **Instilling search keywords:** any of `instill`, `instilling`, `anoint`,
+  `delirium`, or `caninstill` matches every passive carrying an instilling
+  recipe (mirroring the game's `CanInstill` tree search), and `anointonly`
+  matches only the instilling-only passives. The multi-match rings and camera
+  framing apply as for any search; matched nodes stay inspect-only.
 - **Idle rendering:** A stationary tree stops rendering until input or a visual
   change wakes it. Camera animations, pan inertia, wheel smoothing, and pulsing
   search results keep rendering until they finish, capped at 60 FPS even on

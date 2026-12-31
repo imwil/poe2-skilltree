@@ -6,6 +6,7 @@ import { normalizeTreeData } from '../src/data/normalize';
 import type { RawTreeData } from '../src/data/types';
 import { VERSIONS } from '../src/data/versions';
 import { proposeNodeEdit } from '../src/interaction/nodeActions';
+import { buildSearchIndex, findMatches } from '../src/interaction/search';
 import { attachNodeInteraction, computePreviewPathForNode } from '../src/render/tree/nodeInteraction';
 import { buildPathingContext } from '../src/interaction/pathingContext';
 import { applyJewelOverlay } from '../src/render/tree/radiusOverlays';
@@ -73,6 +74,51 @@ it('clears the radius overlay for Zarokh-style sockets while preserving ordinary
   applyJewelOverlay({ nodeKey: '3' }, tree, wraps, layer, world, null);
   expect(layer.children).toHaveLength(0);
   world.destroy({ children: true }); layer.destroy({ children: true });
+});
+
+describe('instilling search keywords', () => {
+  // '3' is instilling-only (isBlighted + recipe); '4' is an ordinary notable
+  // that carries an instilling recipe; '6' carries neither and must never
+  // match an instilling keyword. Names deliberately contain no keyword text,
+  // so matches can only come from the keyword aliases.
+  const searchData = makeTree({
+    '3': { name: 'Withered Bargain', isBlighted: true, recipe: ['LiquidEnvy', 'LiquidEnvy', 'LiquidDespair'], x: 10, y: 20 },
+    '4': { name: 'Fleet Footwork', recipe: ['LiquidEnvy', 'LiquidDisgust', 'LiquidDespair'], x: 30, y: 40 },
+    '6': { name: 'Timber Wisdom', stats: ['10% increased Fire Damage'], x: 50, y: 60 },
+  });
+
+  it.each(['instill', 'instilling', 'anoint', 'delirium', 'caninstill'])(
+    'each instilling keyword ("%s") matches every recipe node and skips plain nodes', (keyword) => {
+      expect([...findMatches(keyword, buildSearchIndex(searchData))].sort()).toEqual(['3', '4']);
+    });
+
+  it('anointonly matches only the instilling-only node, not ordinary recipe nodes', () => {
+    expect([...findMatches('anointonly', buildSearchIndex(searchData))].sort()).toEqual(['3']);
+  });
+});
+
+describe.each(VERSIONS)('instilling keyword coverage in %s', (version) => {
+  const tree = normalizeTreeData(JSON.parse(readFileSync(`public/trees/${version}/data.json`, 'utf8')) as RawTreeData, version);
+
+  it('each instilling keyword matches exactly the export\'s recipe nodes', () => {
+    // Expected set derived from the export metadata itself, not the search index.
+    const recipeKeys = Object.entries(tree.nodes).filter(([, n]) => n.recipe?.length).map(([k]) => k);
+    const expectedCounts: Record<string, number> = {
+      '0.5.0': 848, '0.5.1': 875, '0.5.2': 875, '0.5.5': 875, '1.0.0': 960, '1.0.1': 963,
+    };
+    expect(recipeKeys).toHaveLength(expectedCounts[version]!);
+    for (const keyword of ['instill', 'instilling', 'anoint', 'delirium', 'caninstill']) {
+      expect([...findMatches(keyword, buildSearchIndex(tree))].sort()).toEqual([...recipeKeys].sort());
+    }
+  });
+
+  it('anointonly matches exactly the instilling-only nodes', () => {
+    const anointKeys = Object.entries(tree.nodes).filter(([, n]) => n.isBlighted).map(([k]) => k);
+    // Same counts tests/instilling.test.ts pins for allocation restrictions.
+    const expectedCount = version === '0.5.0' ? 0 : version.startsWith('1.0') ? 18 : 17;
+    expect(anointKeys).toHaveLength(expectedCount);
+    expect([...findMatches('anointonly', buildSearchIndex(tree))].sort()).toEqual([...anointKeys].sort());
+  });
 });
 
 describe.each(VERSIONS)('instilling metadata in %s', (version) => {
